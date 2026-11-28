@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.1.17 - 2026-11-29
+
+### 兼容性
+
+- **DSH 0.2.3-alpha.3**：兼容矩阵增列 alpha.3；本机隔离实例实测 `/ollama-usage/snapshot`
+  返回正常信封，测试脚本全部通过。
+
 ## 0.1.16 - 2026-10-20
 
 ### 新增
