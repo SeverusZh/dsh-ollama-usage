@@ -10,7 +10,7 @@
 [![node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=flat-square&logo=node.js)](package.json)
 [![GitHub release](https://img.shields.io/github/v/release/SeverusZh/dsh-ollama-usage?style=flat-square&logo=github)](https://github.com/SeverusZh/dsh-ollama-usage/releases)
 [![GitHub stars](https://img.shields.io/github/stars/SeverusZh/dsh-ollama-usage?style=flat-square&logo=github)](https://github.com/SeverusZh/dsh-ollama-usage)
-[![DSH](https://img.shields.io/badge/DSH-0.1.7--rc.1%20%2F%200.2.1--rc.1-blue?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.0--alpha.1%20%2F%200.3.0--rc.4-blue?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -111,32 +111,47 @@ Since DSH 0.2.1 the compatibility gate prefers `engines.dsh`. This plugin declar
 | 0.2.0-rc.1 | ✅ Tested |
 | 0.2.1-rc.1 | ✅ Gate + probes |
 | 0.2.1-rc.2 | ✅ Gate |
+| 0.2.3-alpha.3 | ✅ Test scripts / isolated snapshot |
+| 0.3.0-rc.4 | ✅ Gate + isolated host load / RPC / uninstall |
+| 0.4.0-alpha.1 | ✅ Prerelease: gate + isolated host load / RPC / client bundle / uninstall |
 
-> Only versions that were **actually run** are listed; untested versions are omitted.
+> Only versions that were **actually run** are listed; untested versions are omitted. DSH 0.4.0-alpha.1 is an upstream prerelease (upstream `e018ed8b99ec`); the formal 0.4.0 release is not out yet and will need a separate verified run.
+>
+> DSH 0.4.0-alpha.1 requires host Node `^24.22.3 || >=26.13.1`; this plugin keeps `engines.node` at `>=20` so older DSH users are not forced onto a newer Node floor. `dsh.client.inject` lists the client-service provider packages as informational module dependencies per the 0.4 manifest contract; Cordis service DI remains in the client bundle's `exports.inject`.
 
-v0.1.16 targets DSH **≥0.1.5-rc.1** (the `@deepseek-ai/dsh-*` peer was relaxed to `>=0.1.7-rc.1`), verified on **0.1.5-rc.1 / 0.1.5-rc.2 / 0.1.6-alpha.2 / 0.1.7-rc.1 / 0.1.7-rc.2 / 0.2.0-rc.1** (all RPC envelope probes pass; on 0.1.7-rc.2 the `/ollama-usage/snapshot` endpoint returns as measured; on 0.2.0-rc.1 it passes the new compatibility gate and loads normally; on 0.2.1-rc.1 the gate and RPC envelope probes pass, and 0.2.1-rc.2 passes the gate); for older DSH (0.1.0-rc.5 ~ rc.8) use the last compatible npm version, **0.1.5**.
+v0.1.18 targets DSH **≥0.1.5-rc.1** (the `@deepseek-ai/dsh-*` peer was relaxed to `>=0.1.7-rc.1`), verified on **0.1.5-rc.1 / 0.1.5-rc.2 / 0.1.6-alpha.2 / 0.1.7-rc.1 / 0.1.7-rc.2 / 0.2.0-rc.1** (all RPC envelope probes pass; on 0.1.7-rc.2 the `/ollama-usage/snapshot` endpoint returns as measured; on 0.2.0-rc.1 it passes the new compatibility gate and loads normally; on 0.2.1-rc.1 the gate and RPC envelope probes pass, and 0.2.1-rc.2 passes the gate); 0.3.0-rc.4 and 0.4.0-alpha.1 were verified in isolated real hosts for the compatibility gate, tgz installation, route loading, auth requirements, RPC envelopes, client bundle and uninstall cleanup. For older DSH (0.1.0-rc.5 ~ rc.8) use the last compatible npm version, **0.1.5**.
 
 ## 🛠️ 开发 / Develop
 
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → package-contents
 ```
 
-- `test/bridge-smoke.mjs` (17 checks): route registration, the no-token / 401 branches, persistence
-  read/write and cleanup, snapshot / forget / auth-state, and validation of malformed envelopes and
-  request methods.
+- `test/bridge-smoke.mjs`: route registration and `auth: 'required'`, `resolveDshHome`, the
+  no-token / 401 branches, persistence read/write and cleanup, snapshot / forget / auth-state,
+  and validation of malformed envelopes / request methods / Host.
 - `test/balance-parse.mjs`: a `/api/balance` parsing regression (no network, a fetch stub). It drives
   `check` with real response bodies and asserts the 5h / weekly percentage conversion, `resets_at`
   passthrough, persistence and history appending, plus the unlimited-plan / non-JSON / 401 / 403 /
   network-error branches.
 - `test/rpc-envelope-alpha4.mjs`: every endpoint passes alpha.4's Connection RPC envelope validator.
+- `test/client-contract.mjs`: client bundle registration, the three slots, `connection.rpc.call`,
+  missing-connection fallback and component-unmount timer cleanup.
+- `test/cordis-lifecycle.mjs`: route/timer lifecycle, unload and reload cleanup on real Cordis + Timer services.
+- `test/package-contents.mjs`: `npm pack --dry-run` packed-file whitelist check.
+
+Real-host smoke (install the target DSH and the final tgz into an isolated temp profile; checks load, auth, RPC, client bundle and uninstall):
+
+```bash
+DSH_BIN=/path/to/@deepseek-ai/dsh/lib/bin.js DSH_TGZ=./dsh-ollama-usage-0.1.18.tgz node test/host-smoke.mjs
+```
 
 ### 构建与发布 / Build & Publish
 
 ```bash
-npm install                 # 安装依赖(@deepseek-ai/dsh-home-paths)
+npm install                 # 安装测试依赖(目标 DSH 版本的 home-paths / Cordis / Timer)
 npm test                    # 冒烟测试(见上)
 npm pack                    # 本地打包检查
 npm publish                 # 发布到 npm

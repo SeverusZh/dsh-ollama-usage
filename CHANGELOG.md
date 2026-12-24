@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.1.18 - 2026-12-24
+
+### 兼容性
+
+- **DSH 0.4.0-alpha.1**（上游预发布，对应 `e018ed8b99ec`；正式 0.4.0 尚未发布）：兼容矩阵增列；
+  在隔离真实宿主完成兼容门禁、tgz 安装、`/ollama-usage` 路由加载、认证要求、Connection RPC
+  信封、客户端 bundle 提供与卸载清理实测。
+- **DSH 0.3.0-rc.4** 回归：同一套隔离真实宿主流程实测通过。
+- `engines.dsh: ">=0.1.7-rc.1"`、`engines.node: ">=20"` 与 `@deepseek-ai/dsh-home-paths`
+  peer `>=0.1.7-rc.1` 保持不变；devDependency 对齐 0.4.0-alpha.1 与 Cordis 4.2.2-alpha.3 /
+  Timer 1.3.2-alpha.3，供本地与 CI 验证。
+- `dsh.client.inject` 改为客户端服务提供方包名（0.4 清单中为信息性模块依赖，不是 Cordis
+  服务注入；真正的 DI 仍由 `lib/client.js` 的 `exports.inject` 声明）。
+- `/ollama-usage` 路由显式声明 `auth: 'required'`（与 0.3+ 默认认证要求一致）；CI 切换到
+  Node 26.13.1，新增 0.4.0-alpha.1 / 0.3.0-rc.4 隔离真实宿主作业，保留 tag 触发发布流程。
+- 新增客户端契约、真实 Cordis 生命周期、包内容白名单与真实宿主冒烟测试。
+
+### 修复
+
+- 面板底部版本号同步至 0.1.18。
+
 ## 0.1.17 - 2026-11-29
 
 ### 兼容性

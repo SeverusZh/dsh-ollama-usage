@@ -6,8 +6,9 @@
  * 运行: DSH_HOME=./.tmp-dsh-home node test/bridge-smoke.mjs
  */
 import { Readable } from 'node:stream'
-import { mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import plugin from '../lib/index.js'
 
 const assert = (cond, msg) => {
@@ -23,6 +24,7 @@ const fakeCtx = {
   webServer: {
     register(route) {
       assert(route.kind === 'prefix' && route.path === '/ollama-usage', '路由注册为 /ollama-usage prefix')
+      assert(route.auth === 'required', '路由显式要求认证 auth=required')
       capturedHandler = route.handler
       return () => {}
     },
@@ -33,10 +35,10 @@ const fakeCtx = {
   },
   effect(fn, label) {
     const disposer = fn()
-    assert(typeof disposer === 'function', 'effect disposer: ' + label)
+    assert(typeof disposer === 'function', `effect disposer: ${label}`)
     return disposer
   },
-  interval(cb) {
+  interval() {
     intervalStarted = true
     return () => {}
   },
@@ -67,18 +69,21 @@ function fakeRes() {
 let rpcSeq = 0
 async function call(endpoint, payload) {
   const res = fakeRes()
-  const envelope = { type: 'client-request', rpcId: 't' + (++rpcSeq), method: endpoint, payload: payload === undefined ? {} : payload }
-  await capturedHandler(fakeReq(envelope, '/ollama-usage/' + endpoint), res)
+  const envelope = { type: 'client-request', rpcId: `t${++rpcSeq}`, method: endpoint, payload: payload === undefined ? {} : payload }
+  await capturedHandler(fakeReq(envelope, `/ollama-usage/${endpoint}`), res)
   return JSON.parse(res.body)
 }
 
 // ── 临时环境 ───────────────────────────────────────────────────────────
 const tmp = process.env.DSH_HOME
-assert(typeof tmp === 'string' && tmp.length > 0, 'DSH_HOME 已指向临时目录: ' + tmp)
+assert(typeof tmp === 'string' && tmp.length > 0, `DSH_HOME 已指向临时目录: ${tmp}`)
 const tmpHome = process.env.HOME
 // 清理上次运行残留,保证可重复执行(仅限 .tmp 前缀的临时目录)
 if (tmp.includes('.tmp')) rmSync(tmp, { recursive: true, force: true })
 if (typeof tmpHome === 'string' && tmpHome.includes('.tmp')) rmSync(tmpHome, { recursive: true, force: true })
+assert(resolveDshHome() === resolve(tmp), 'resolveDshHome 读取 DSH_HOME')
+assert(resolveDshHome(join(tmp, 'override'), { DSH_HOME: tmp }) === resolve(join(tmp, 'override')), 'resolveDshHome 显式配置优先于 DSH_HOME')
+assert(resolveDshHome(undefined, { DSH_HOME: '   ' }) === resolve(join(tmpHome, '.dsh')), 'resolveDshHome 空白 DSH_HOME 回退默认 ~/.dsh')
 const usageDir = join(tmp, 'storages', 'ollama-usage')
 mkdirSync(usageDir, { recursive: true })
 const usageFile = join(usageDir, 'usage.json')
@@ -131,5 +136,8 @@ assert(JSON.parse(wrong.body).result.ok === false, '端点与方法不符 → ba
 const notPost = fakeRes()
 await capturedHandler(fakeReq({}, '/ollama-usage/check', 'localhost', 'GET'), notPost)
 assert(notPost.statusCode === 404, '非 POST → 404')
+const badHost = fakeRes()
+await capturedHandler(fakeReq({ type: 'client-request', rpcId: 'h1', method: 'auth-state', payload: {} }, '/ollama-usage/auth-state', 'evil.example'), badHost)
+assert(badHost.statusCode === 403, '非回环 Host → 403')
 
 console.log('\nALL BRIDGE SMOKE TESTS PASSED')
