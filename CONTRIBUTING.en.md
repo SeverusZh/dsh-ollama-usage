@@ -24,13 +24,13 @@ Thank you for your interest in contributing to this project!
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Tests (a three-script chain using isolated temporary `DSH_HOME` / `HOME`) |
+| `npm test` | Tests (`bridge-smoke` → `balance-parse` → `rpc-envelope-alpha4` → `client-contract` → `cordis-lifecycle` → `package-contents` → `isolation`; each script creates its own isolated environment) |
 
 ### Layout
 
 - `lib/index.js` — host half (data plane / balance reads)
 - `lib/client.js` — client half (UI)
-- `test/` — `bridge-smoke.mjs`, `balance-parse.mjs`, `rpc-envelope-alpha4.mjs`
+- `test/` — `bridge-smoke.mjs`, `balance-parse.mjs`, `rpc-envelope-alpha4.mjs`, `client-contract.mjs`, `cordis-lifecycle.mjs`, `package-contents.mjs`, `isolation.mjs`, `host-smoke.mjs` and `sandbox.mjs`
 - `mcp-github.example.yml` — example configuration
 
 ## Testing expectations
@@ -41,7 +41,7 @@ Parsing and data-plane changes must ship with tests plus a reproducible input sa
 
 ## Notes for this repo
 
-- Tests run against **temporary `DSH_HOME` / `HOME`** so they never touch your real environment — keep new tests isolated the same way.
+- Every test entrypoint (including running `node test/<script>.mjs` directly) must create and validate its own exclusive `HOME` / `DSH_HOME` / XDG / temp directories before loading code under test, clean only its own directory on normal or abnormal exit, and never rewrite the caller's home; network calls must go through a local offline stub that rejects and records unexpected requests.
 - For changes to upstream response parsing (balance / usage), include a **real response sample** (redacted) as evidence.
 
 ---
@@ -109,6 +109,10 @@ Widening this range is a **public commitment** and must be backed by real testin
    `npm publish` (default `latest`).
 4. **A beta commit only bumps `package.json` and adds no CHANGELOG section**
    (those are written for formal releases).
+   > `release.yml` is triggered only by `v*` tags for formal releases (default `latest`)
+   > and rejects prerelease version suffixes. Do not tag an alpha/beta adaptation with `v*`;
+   > after verification on the `dev-<DSH version>` branch, publish manually with
+   > `npm publish --tag beta` and keep `latest` unchanged.
 
 ## Opening a PR
 

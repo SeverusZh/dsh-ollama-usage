@@ -10,7 +10,7 @@
 [![node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=flat-square&logo=node.js)](package.json)
 [![GitHub release](https://img.shields.io/github/v/release/SeverusZh/dsh-ollama-usage?style=flat-square&logo=github)](https://github.com/SeverusZh/dsh-ollama-usage/releases)
 [![GitHub stars](https://img.shields.io/github/stars/SeverusZh/dsh-ollama-usage?style=flat-square&logo=github)](https://github.com/SeverusZh/dsh-ollama-usage)
-[![DSH](https://img.shields.io/badge/DSH-0.1.7--rc.1%20%2F%200.2.1--rc.1-blue?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.0--alpha.1%20%2F%200.3.0--rc.4-blue?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -102,46 +102,72 @@ dsh --profile web
 
 ## 🧩 兼容性 / Compatibility
 
-DSH 0.2.1 起兼容门禁优先读取 `engines.dsh`。本插件声明 **`engines.dsh: ">=0.1.7-rc.1"`**（无上限），`@deepseek-ai/dsh-home-paths` peer 保持 `>=0.1.7-rc.1`，并已核对：
+DSH 0.2.1 起兼容门禁优先读取 `engines.dsh`。当前版本 **0.1.18-beta.0** 声明 **`engines.dsh: ">=0.1.7-rc.1"`**（无上限），`@deepseek-ai/dsh-home-paths` peer 与 `dshhub.compatibility.dsh` 同为 `>=0.1.7-rc.1`，`engines.node` 保持 `>=20`。当前包不声明兼容 `0.1.7-rc.1` 以下宿主——`0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.6-alpha.2` 仅由历史插件版本支持。
+
+### 当前版本实测（0.1.18-beta.0）
 
 | DSH 版本 | 状态 |
 | --- | --- |
-| 0.1.5-rc.1 | ✅ 实测通过 |
-| 0.1.5-rc.2 | ✅ 实测通过 |
-| 0.1.6-alpha.2 | ✅ 实测通过 |
-| 0.1.7-rc.1 | ✅ 实测通过 |
-| 0.1.7-rc.2 | ✅ 实测通过 |
-| 0.2.0-rc.1 | ✅ 实测通过 |
-| 0.2.1-rc.1 | ✅ 兼容门禁 + 探针通过 |
-| 0.2.1-rc.2 | ✅ 兼容门禁通过 |
-| 0.2.3-alpha.3 | ✅ 三组测试脚本 / 隔离实例 snapshot 实测 |
+| 0.3.0-rc.4 | ✅ 兼容门禁 + 隔离宿主加载 / RPC / 客户端 bundle / 卸载实测 |
+| 0.4.0-alpha.1 | ✅ 预发布：兼容门禁 + 隔离宿主加载 / RPC / 客户端 bundle / 卸载实测 |
 
-> 只列出**实际跑过**的版本；未实测的不列。
+> 只列出**实际跑过**的版本；未实测的不列。DSH 0.4.0-alpha.1 为上游预发布版本（对应上游 `e018ed8b99ec`），正式 0.4.0 尚未发布，正式版发布后需另行实测。
+>
+> 0.4.0-alpha.1 宿主 Node 要求为 `^24.22.3 || >=26.13.1`；本插件自身 `engines.node` 仍保持 `>=20`，避免抬高旧版 DSH 用户的最低 Node 要求。`dsh.client.inject` 按 0.4 清单语义列出客户端服务提供方包名（信息性模块依赖），Cordis 服务依赖仍由 `lib/client.js` 的 `exports.inject` 声明。
 
-v0.1.17 支持 DSH **≥0.1.5-rc.1**（`@deepseek-ai/dsh-*` peer 放宽为 `>=0.1.7-rc.1`），已在 **0.1.5-rc.1 / 0.1.5-rc.2 / 0.1.6-alpha.2 / 0.1.7-rc.1 / 0.1.7-rc.2 / 0.2.0-rc.1** 实测（RPC envelope 探针全过；0.1.7-rc.2 上 `/ollama-usage/snapshot` 实测返回；0.2.0-rc.1 上通过新的兼容性门禁并正常加载；0.2.1-rc.1 上兼容门禁与 RPC envelope 探针通过，0.2.1-rc.2 门禁通过）；旧版 DSH（0.1.0-rc.5 ~ rc.8）请使用最后兼容的 npm 版本 **0.1.5**。
+### 历史实测记录（由当时插件版本验证）
+
+| DSH 版本 | 状态 |
+| --- | --- |
+| 0.1.5-rc.1 | ✅ 历史实测通过（低于当前最低限，当前版本不可安装） |
+| 0.1.5-rc.2 | ✅ 历史实测通过（低于当前最低限，当前版本不可安装） |
+| 0.1.6-alpha.2 | ✅ 历史实测通过（低于当前最低限，当前版本不可安装） |
+| 0.1.7-rc.1 | ✅ 历史实测通过 |
+| 0.1.7-rc.2 | ✅ 历史实测通过 |
+| 0.2.0-rc.1 | ✅ 历史实测通过 |
+| 0.2.1-rc.1 | ✅ 历史兼容门禁 + 探针通过 |
+| 0.2.1-rc.2 | ✅ 历史兼容门禁通过 |
+| 0.2.3-alpha.3 | ✅ 历史三组测试脚本 / 隔离实例 snapshot 实测 |
+
+v0.1.18-beta.0 是面向 DSH 0.4.0-alpha.1 的预发布 beta（按仓库政策只通过 npm beta 渠道分发，不动 `latest`）；当前声明支持 DSH **≥0.1.7-rc.1**，更低版本（0.1.0-rc.5 ~ 0.1.6-alpha.2 等）请使用对应时期最后兼容的旧 npm 版本（如 **0.1.5**）。
 
 ## 🛠️ 开发 / Develop
 
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → package-contents → isolation
 ```
 
-- `test/bridge-smoke.mjs`（17 项）：路由注册、no-token / 401 分支、持久化读写与
-  清理、snapshot / forget / auth-state、非法信封与请求方法校验。
+每个测试脚本（含直接 `node test/<script>.mjs` 单跑）都会在加载被测代码前创建并校验本轮独占的 `HOME` / `DSH_HOME` / XDG / 临时目录，正常与异常退出只清理本轮目录；网络请求经本地 fetch 替身，未预期请求直接拒绝并记录。
+
+- `test/bridge-smoke.mjs`：路由注册与 `auth: 'required'`、`resolveDshHome`、no-token、本地替身
+  401 / 网络错误、持久化读写与清理、snapshot / forget / auth-state、非法信封 / 请求方法与 Host 校验。
 - `test/balance-parse.mjs`：`/api/balance` 解析回归（不联网，fetch 替身）。用真实
   响应体驱动 `check`，断言 5h / 周百分比换算、`resets_at` 透传、持久化与历史追加，
   以及无限额套餐 / 非 JSON / 401 / 403 / 网络异常各分支。
 - `test/rpc-envelope-alpha4.mjs`：逐端点通过 alpha.4 的 Connection RPC 信封校验器。
+- `test/client-contract.mjs`：客户端 bundle 注册、三个 slots、`connection.rpc.call` 数据通道、
+  详情面板 effect 真实执行、异常 RPC 降级、缺失连接与卸载时定时器清理。
+- `test/cordis-lifecycle.mjs`：真实 Cordis + Timer 服务下的路由/定时器生命周期、卸载与重载清理。
+- `test/package-contents.mjs`：`npm pack --dry-run` 包内容白名单检查。
+- `test/isolation.mjs`：在全新父沙箱中放置合成哨兵并有针对性地直接运行各测试脚本，验证调用者
+  `HOME` / `DSH_HOME` 未被改动、正常与异常退出都清理本轮目录。
+
+真实宿主冒烟（在隔离临时目录安装指定 DSH 与最终 tgz，验证加载、认证、RPC、客户端 bundle 与卸载；断言失败也走统一清理，并在退出前释放子进程与端口）：
+
+```bash
+DSH_BIN=/path/to/@deepseek-ai/dsh/lib/bin.js DSH_TGZ=./dsh-ollama-usage-0.1.18-beta.0.tgz node test/host-smoke.mjs
+DSH_BIN=/path/to/@deepseek-ai/dsh/lib/bin.js DSH_TGZ=./dsh-ollama-usage-0.1.18-beta.0.tgz DSH_SMOKE_INJECT_FAILURE=after-start DSH_SMOKE_PORT=21520 node test/host-smoke.mjs
+```
 
 ### 构建与发布 / Build & Publish
 
 ```bash
-npm install                 # 安装依赖(@deepseek-ai/dsh-home-paths)
+npm install                 # 安装测试依赖(目标 DSH 版本的 home-paths / Cordis / Timer)
 npm test                    # 冒烟测试(见上)
 npm pack                    # 本地打包检查
-npm publish                 # 发布到 npm
+npm publish --tag beta      # 0.1.18-beta.0 等 alpha 适配预发布只走 beta,不动 latest
 ```
 
 ## 📄 许可证 / License

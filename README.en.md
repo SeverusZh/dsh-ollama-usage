@@ -10,7 +10,7 @@
 [![node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=flat-square&logo=node.js)](package.json)
 [![GitHub release](https://img.shields.io/github/v/release/SeverusZh/dsh-ollama-usage?style=flat-square&logo=github)](https://github.com/SeverusZh/dsh-ollama-usage/releases)
 [![GitHub stars](https://img.shields.io/github/stars/SeverusZh/dsh-ollama-usage?style=flat-square&logo=github)](https://github.com/SeverusZh/dsh-ollama-usage)
-[![DSH](https://img.shields.io/badge/DSH-0.1.7--rc.1%20%2F%200.2.1--rc.1-blue?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.0--alpha.1%20%2F%200.3.0--rc.4-blue?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
 </div>
@@ -99,47 +99,75 @@ The screenshots below come from a throwaway local preview instance; the example 
 
 ## 🧩 兼容性 / Compatibility
 
-Since DSH 0.2.1 the compatibility gate prefers `engines.dsh`. This plugin declares **`engines.dsh: ">=0.1.7-rc.1"`** (no upper bound), keeps the `@deepseek-ai/dsh-home-paths` peer at `>=0.1.7-rc.1`, and has been checked on:
+Since DSH 0.2.1 the compatibility gate prefers `engines.dsh`. The current release **0.1.18-beta.0** declares **`engines.dsh: ">=0.1.7-rc.1"`** (no upper bound), keeps the `@deepseek-ai/dsh-home-paths` peer and `dshhub.compatibility.dsh` at `>=0.1.7-rc.1`, and keeps `engines.node` at `>=20`. The current package does not claim compatibility with hosts below `0.1.7-rc.1` — `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.6-alpha.2` were supported only by historical plugin versions.
+
+### Current release verification (0.1.18-beta.0)
 
 | DSH version | Status |
 | --- | --- |
-| 0.1.5-rc.1 | ✅ Tested |
-| 0.1.5-rc.2 | ✅ Tested |
-| 0.1.6-alpha.2 | ✅ Tested |
-| 0.1.7-rc.1 | ✅ Tested |
-| 0.1.7-rc.2 | ✅ Tested |
-| 0.2.0-rc.1 | ✅ Tested |
-| 0.2.1-rc.1 | ✅ Gate + probes |
-| 0.2.1-rc.2 | ✅ Gate |
+| 0.3.0-rc.4 | ✅ Gate + isolated host load / RPC / client bundle / uninstall |
+| 0.4.0-alpha.1 | ✅ Prerelease: gate + isolated host load / RPC / client bundle / uninstall |
 
-> Only versions that were **actually run** are listed; untested versions are omitted.
+> Only versions that were **actually run** are listed; untested versions are omitted. DSH 0.4.0-alpha.1 is an upstream prerelease (upstream `e018ed8b99ec`); the formal 0.4.0 release is not out yet and will need a separate verified run.
+>
+> DSH 0.4.0-alpha.1 requires host Node `^24.22.3 || >=26.13.1`; this plugin keeps `engines.node` at `>=20` so older DSH users are not forced onto a newer Node floor. `dsh.client.inject` lists the client-service provider packages as informational module dependencies per the 0.4 manifest contract; Cordis service DI remains in the client bundle's `exports.inject`.
 
-v0.1.16 targets DSH **≥0.1.5-rc.1** (the `@deepseek-ai/dsh-*` peer was relaxed to `>=0.1.7-rc.1`), verified on **0.1.5-rc.1 / 0.1.5-rc.2 / 0.1.6-alpha.2 / 0.1.7-rc.1 / 0.1.7-rc.2 / 0.2.0-rc.1** (all RPC envelope probes pass; on 0.1.7-rc.2 the `/ollama-usage/snapshot` endpoint returns as measured; on 0.2.0-rc.1 it passes the new compatibility gate and loads normally; on 0.2.1-rc.1 the gate and RPC envelope probes pass, and 0.2.1-rc.2 passes the gate); for older DSH (0.1.0-rc.5 ~ rc.8) use the last compatible npm version, **0.1.5**.
+### Historical verification (run by the plugin releases of their time)
+
+| DSH version | Status |
+| --- | --- |
+| 0.1.5-rc.1 | ✅ Historical pass (below the current floor; not installable with the current package) |
+| 0.1.5-rc.2 | ✅ Historical pass (below the current floor; not installable with the current package) |
+| 0.1.6-alpha.2 | ✅ Historical pass (below the current floor; not installable with the current package) |
+| 0.1.7-rc.1 | ✅ Historical pass |
+| 0.1.7-rc.2 | ✅ Historical pass |
+| 0.2.0-rc.1 | ✅ Historical pass |
+| 0.2.1-rc.1 | ✅ Historical gate + probes |
+| 0.2.1-rc.2 | ✅ Historical gate |
+| 0.2.3-alpha.3 | ✅ Historical test scripts / isolated snapshot |
+
+v0.1.18-beta.0 is a prerelease beta for DSH 0.4.0-alpha.1 (per repo policy it ships only through the npm beta tag and never moves `latest`). The current declaration supports DSH **≥0.1.7-rc.1**; for older hosts (0.1.0-rc.5 ~ 0.1.6-alpha.2, etc.) use the last compatible npm release from that era (for example **0.1.5**).
 
 ## 🛠️ 开发 / Develop
 
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → package-contents → isolation
 ```
 
-- `test/bridge-smoke.mjs` (17 checks): route registration, the no-token / 401 branches, persistence
-  read/write and cleanup, snapshot / forget / auth-state, and validation of malformed envelopes and
-  request methods.
+Every test script (including running `node test/<script>.mjs` directly) creates and validates its own exclusive `HOME` / `DSH_HOME` / XDG / temp directories before loading code under test, cleans only its own directory on normal or abnormal exit, and uses a local fetch stub that rejects and records unexpected requests.
+
+- `test/bridge-smoke.mjs`: route registration and `auth: 'required'`, `resolveDshHome`, no-token,
+  local-stub 401 / network-error branches, persistence read/write and cleanup, snapshot / forget /
+  auth-state, and validation of malformed envelopes / request methods / Host.
 - `test/balance-parse.mjs`: a `/api/balance` parsing regression (no network, a fetch stub). It drives
   `check` with real response bodies and asserts the 5h / weekly percentage conversion, `resets_at`
   passthrough, persistence and history appending, plus the unlimited-plan / non-JSON / 401 / 403 /
   network-error branches.
 - `test/rpc-envelope-alpha4.mjs`: every endpoint passes alpha.4's Connection RPC envelope validator.
+- `test/client-contract.mjs`: client bundle registration, the three slots, `connection.rpc.call`,
+  detail-panel effect execution, abnormal RPC fallback, missing-connection fallback and unmount timer cleanup.
+- `test/cordis-lifecycle.mjs`: route/timer lifecycle, unload and reload cleanup on real Cordis + Timer services.
+- `test/package-contents.mjs`: `npm pack --dry-run` packed-file whitelist check.
+- `test/isolation.mjs`: runs each test script directly inside a fresh parent sandbox with synthetic
+  caller `HOME` / `DSH_HOME` sentinels and verifies those sentinels stay untouched and the sandbox is
+  removed on both normal and abnormal exits.
+
+Real-host smoke (install the target DSH and the final tgz into an isolated temp profile; checks load, auth, RPC, client bundle and uninstall; assertions fail through the same cleanup path and release the child process and port):
+
+```bash
+DSH_BIN=/path/to/@deepseek-ai/dsh/lib/bin.js DSH_TGZ=./dsh-ollama-usage-0.1.18-beta.0.tgz node test/host-smoke.mjs
+DSH_BIN=/path/to/@deepseek-ai/dsh/lib/bin.js DSH_TGZ=./dsh-ollama-usage-0.1.18-beta.0.tgz DSH_SMOKE_INJECT_FAILURE=after-start DSH_SMOKE_PORT=21520 node test/host-smoke.mjs
+```
 
 ### 构建与发布 / Build & Publish
 
 ```bash
-npm install                 # 安装依赖(@deepseek-ai/dsh-home-paths)
+npm install                 # 安装测试依赖(目标 DSH 版本的 home-paths / Cordis / Timer)
 npm test                    # 冒烟测试(见上)
 npm pack                    # 本地打包检查
-npm publish                 # 发布到 npm
+npm publish --tag beta      # 0.1.18-beta.0 等 alpha 适配预发布只走 beta,不动 latest
 ```
 
 ## 📄 许可证 / License
