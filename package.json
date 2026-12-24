@@ -1,6 +1,6 @@
 {
   "name": "dsh-ollama-usage",
-  "version": "0.1.18",
+  "version": "0.1.18-beta.0",
   "description": "DeepSeek Harness 插件:可视化 Ollama Cloud 账号用量余量(每 5 小时会话用量 + 周用量),支持侧边栏双横条、插件详情页完整面板、API Key 与用量快照持久化、自动刷新与登录引导。Ollama Pro usage & remaining-quota visualization for DeepSeek Harness: 5-hour session + weekly quota bars in the sidebar footer, a full panel on the plugin's own detail page, persisted API key and usage snapshots, auto-refresh and login guidance.",
   "type": "module",
   "main": "lib/index.js",
@@ -27,9 +27,6 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.1.5-rc.1": "compatible",
-        "0.1.5-rc.2": "compatible",
-        "0.1.6-alpha.2": "compatible",
         "0.1.7-rc.1": "compatible",
         "0.1.7-rc.2": "compatible",
         "0.2.0-rc.1": "compatible",
@@ -59,7 +56,7 @@
       "provides": []
     },
     "compatibility": {
-      "dsh": ">=0.1.0-rc.5",
+      "dsh": ">=0.1.7-rc.1",
       "node": ">=20"
     },
     "permissions": {
@@ -99,7 +96,7 @@
   ],
   "license": "MIT",
   "scripts": {
-    "test": "DSH_HOME=.tmp-dsh-home HOME=.tmp-home node test/bridge-smoke.mjs && DSH_HOME=.tmp-balance-dsh-home HOME=.tmp-balance-home node test/balance-parse.mjs && DSH_HOME=.tmp-env-dsh-home HOME=.tmp-env-home node test/rpc-envelope-alpha4.mjs && DSH_HOME=.tmp-client-dsh-home HOME=.tmp-client-home node test/client-contract.mjs && DSH_HOME=.tmp-timer-dsh-home HOME=.tmp-timer-home node test/cordis-lifecycle.mjs && node test/package-contents.mjs"
+    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/package-contents.mjs && node test/isolation.mjs"
   },
   "engines": {
     "node": ">=20",

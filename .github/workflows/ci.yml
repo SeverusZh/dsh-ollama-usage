@@ -59,3 +59,22 @@ jobs:
         env:
           DSH_BIN: ${{ runner.temp }}/dsh-host/node_modules/@deepseek-ai/dsh/lib/bin.js
         run: node test/host-smoke.mjs
+      - name: Verify failure cleanup releases child and port
+        env:
+          DSH_BIN: ${{ runner.temp }}/dsh-host/node_modules/@deepseek-ai/dsh/lib/bin.js
+          DSH_SMOKE_INJECT_FAILURE: after-start
+          DSH_SMOKE_PORT: '21520'
+        run: |
+          set +e
+          node test/host-smoke.mjs > "$RUNNER_TEMP/host-failure.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/host-failure.log"
+          if [ "$status" -eq 0 ]; then
+            echo "failure injection unexpectedly succeeded"
+            exit 1
+          fi
+          grep -q '子进程已退出' "$RUNNER_TEMP/host-failure.log"
+          grep -q '端口 21520 已释放' "$RUNNER_TEMP/host-failure.log"
+          grep -q '临时目录已清理' "$RUNNER_TEMP/host-failure.log"
+          node -e "const net=require('net');const s=net.createServer();s.once('error',()=>process.exit(1));s.listen(21520,'127.0.0.1',()=>s.close(()=>process.exit(0)))"

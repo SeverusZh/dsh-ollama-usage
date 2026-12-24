@@ -1,12 +1,12 @@
-import { Context, Service } from '@deepseek-ai/cordis'
-import TimerService from '@deepseek-ai/cordis-plugin-timer'
-import plugin from '../lib/index.js'
+import { createTestSandbox, installFetchGuard } from './sandbox.mjs'
 
 const assert = (cond, msg) => {
-  if (!cond) { console.error('FAIL:', msg); process.exit(1) }
+  if (!cond) { console.error('FAIL:', msg); throw new Error(`FAIL: ${msg}`) }
   console.log('ok:', msg)
 }
 
+const sandbox = createTestSandbox('cordis-lifecycle')
+const fetchGuard = installFetchGuard()
 const activeTimers = new Set()
 const originalSetInterval = globalThis.setInterval
 const originalClearInterval = globalThis.clearInterval
@@ -19,23 +19,28 @@ globalThis.clearInterval = (timer) => {
   activeTimers.delete(timer)
   return originalClearInterval(timer)
 }
-
 const routes = []
-class FakeWebServer extends Service {
-  constructor(ctx) {
-    super(ctx, 'webServer')
-  }
-  register(route) {
-    routes.push(route)
-    return () => {
-      const index = routes.indexOf(route)
-      if (index !== -1) routes.splice(index, 1)
+let ctx = null
+
+try {
+  const { Context, Service } = await import('@deepseek-ai/cordis')
+  const { default: TimerService } = await import('@deepseek-ai/cordis-plugin-timer')
+  const { default: plugin } = await import('../lib/index.js')
+
+  class FakeWebServer extends Service {
+    constructor(serviceCtx) {
+      super(serviceCtx, 'webServer')
+    }
+    register(route) {
+      routes.push(route)
+      return () => {
+        const index = routes.indexOf(route)
+        if (index !== -1) routes.splice(index, 1)
+      }
     }
   }
-}
 
-const ctx = new Context()
-try {
+  ctx = new Context()
   const webFiber = ctx.plugin(FakeWebServer)
   await webFiber
   const timerFiber = ctx.plugin(TimerService)
@@ -59,9 +64,12 @@ try {
   await timerFiber.dispose()
   await webFiber.dispose()
   assert(activeTimers.size === 0, '服务层卸载后无残留定时器')
+  assert(fetchGuard.calls.length === 0 && fetchGuard.unexpected.length === 0, 'Cordis 生命周期测试无网络请求')
+  console.log('\nALL CORDIS LIFECYCLE TESTS PASSED')
 } finally {
   globalThis.setInterval = originalSetInterval
   globalThis.clearInterval = originalClearInterval
+  fetchGuard.restore()
+  await ctx?.dispose?.()
+  sandbox.cleanup()
 }
-
-console.log('\nALL CORDIS LIFECYCLE TESTS PASSED')

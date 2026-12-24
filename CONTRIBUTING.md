@@ -24,13 +24,13 @@
 
 | 命令 | 作用 |
 | --- | --- |
-| `npm test` | 测试（三段脚本链，使用临时 `DSH_HOME` / `HOME` 隔离） |
+| `npm test` | 测试（`bridge-smoke` → `balance-parse` → `rpc-envelope-alpha4` → `client-contract` → `cordis-lifecycle` → `package-contents` → `isolation`，各脚本自建隔离环境） |
 
 ### 目录结构
 
 - `lib/index.js` — host 半（数据面 / 余额读取）
 - `lib/client.js` — 客户端半（界面展示）
-- `test/` — `bridge-smoke.mjs`、`balance-parse.mjs`、`rpc-envelope-alpha4.mjs`
+- `test/` — `bridge-smoke.mjs`、`balance-parse.mjs`、`rpc-envelope-alpha4.mjs`、`client-contract.mjs`、`cordis-lifecycle.mjs`、`package-contents.mjs`、`isolation.mjs`、`host-smoke.mjs` 与 `sandbox.mjs`
 - `mcp-github.example.yml` — 示例配置
 
 ## 测试要求
@@ -41,7 +41,7 @@
 
 ## 注意事项
 
-- 测试通过**临时 `DSH_HOME` / `HOME`** 运行，不会污染真实环境——新增测试请沿用这个隔离方式。
+- 任何测试入口（含直接 `node test/<script>.mjs` 单跑）都必须在加载被测代码前自建并校验本轮独占的 `HOME` / `DSH_HOME` / XDG / 临时目录，正常或异常退出只清理本轮目录，不得改写调用者主目录；网络请求必须通过本地离线替身，未预期请求应拒绝并记录。
 - 上游接口（余额 / 用量）的解析改动，请附**真实的响应样本**（脱敏后）作为证据。
 
 ---
@@ -97,6 +97,9 @@ DSH 启动时会检查插件的 `peerDependencies`：对 `@deepseek-ai/dsh` 与
 3. **正式版**（进 `latest`）需要：bump `package.json` 版本 + 写 `CHANGELOG.md` 对应段落
    + 打 git tag + 建 GitHub Release + `npm publish`（默认 latest）。
 4. **beta 提交只 bump `package.json`，不写 CHANGELOG 段落**（正式版才写）。
+   > `release.yml` 仅由 `v*` 标签触发正式发布（默认 `latest`），并拒绝含预发布后缀的版本号；
+   > alpha/beta 适配不要打 `v*` 标签，按第 1 步在验证通过的 `dev-<DSH 版本>` 分支上手动执行
+   > `npm publish --tag beta`，始终保持 `latest` 不变。
 
 ## 提 PR
 
