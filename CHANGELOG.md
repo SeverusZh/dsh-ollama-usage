@@ -13,9 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   宿主与客户端插件改为经 Cordis 子 fiber 同时等待 `std:timer` 与旧宿主 `timer` 服务键，
   插件主 fiber 不再因 `inject: ['timer', ...]` 缺失停在 pending；插件卸载或组件卸载时
   定时器全部释放。
-- `engines.dsh`、`dshhub.compatibility.dsh` 与 `@deepseek-ai/dsh-home-paths` peer 下界
-  统一收紧为已实测的 `>=0.3.0-rc.4`，按 `includePrerelease` 规则通过 `0.4.0-rc.2`；
-  CI 宿主矩阵加入 `0.4.0-rc.2` 并保留 `0.4.0-alpha.1`、`0.3.0-rc.4`。
+- 保留原宽下界 `engines.dsh` / `dshhub.compatibility.dsh` `>=0.1.7-rc.1`，
+  `@deepseek-ai/dsh-home-paths` peer 改为覆盖已声明预发布宿主的 OR 范围
+  `>=0.1.7-rc.1 || >=0.2.0-rc.1 || >=0.2.1-rc.1 || >=0.2.3-alpha.3 || >=0.3.0-rc.4 || >=0.4.0-alpha.1`，
+  使 npm 默认规则可解析 `0.4.0-rc.2` 与旧宿主；`engines.dsh` 仍按 `includePrerelease`
+  通过 `0.4.0-rc.2`。CI 宿主矩阵加入 `0.4.0-rc.2` 并保留 `0.4.0-alpha.1`、`0.3.0-rc.4`。
+- 刷新与凭证生命周期隔离：每实例/凭证版本持有 epoch 与可取消 AbortController；
+  插件卸载、`forget` 或更换/清除 Key 时立即 abort 在途 fetch，迟到 200/401/403
+  均被丢弃，不改写凭证、快照、历史或 `auth` 状态。
+- 客户端定时器桥接支持 TimerService 热重启后为仍挂载的侧栏/面板恢复 60s 轮询，
+  `interval` 创建抛错不逃逸挂载 effect，清理回调幂等只清自身 timer；窄屏返回插件
+  列表隐藏详情面板时暂停面板轮询，重新显示后恢复。
+- `scripts/release-channel.mjs` 使用严格 SemVer 正则拒绝前导零版本；兼容性与通道
+  测试使用合成版本 fixture，不再锁定当前仓库版本，正式版与后续 beta 均可通过发布前测试。
 
 ### 发布
 

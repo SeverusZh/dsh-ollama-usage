@@ -48,6 +48,7 @@ try {
   const { default: plugin } = await import('../lib/index.js')
   let capturedHandler = null
   const fakeCtx = {
+    fiber: { state: 2 },
     webServer: {
       register(route) {
         capturedHandler = route.handler

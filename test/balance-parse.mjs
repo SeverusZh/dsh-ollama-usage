@@ -55,6 +55,7 @@ try {
 
   let capturedHandler = null
   const fakeCtx = {
+    fiber: { state: 2 },
     webServer: {
       register(route) {
         capturedHandler = route.handler

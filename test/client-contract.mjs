@@ -24,6 +24,9 @@ const React = {
   useEffect(fn) {
     hooks.current.effects.push(fn)
   },
+  useRef(initial) {
+    return { current: initial }
+  },
 }
 
 function render(Component, props, store = { states: [], effects: [] }) {
@@ -173,7 +176,7 @@ try {
   assert(typeof panelElement.type === 'function', '插件详情页包装组件渲染 OllamaUsagePanel')
   const panelStore = { states: [], effects: [] }
   const panel = render(panelElement.type, panelElement.props, panelStore)
-  assert(textOf(panel.tree).includes('⚡ Ollama 用量') && textOf(panel.tree).includes('dsh-ollama-usage · v0.1.18-beta.1'), '详情页面板渲染标题与 beta 候选版本号')
+  assert(textOf(panel.tree).includes('⚡ Ollama 用量') && /dsh-ollama-usage · v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.(?:0|[1-9]\d*))?/.test(textOf(panel.tree)), '详情页面板渲染标题与合法版本号')
   assert(panel.effects.length === 1, '详情页面板注册首次 snapshot effect')
   const cleanupPanel = panel.effects[0]()
   await flush()
@@ -292,7 +295,9 @@ try {
   const realTimers = new Set()
   const originalSetInterval = globalThis.setInterval
   const originalClearInterval = globalThis.clearInterval
+  let failingIntervalMs = null
   globalThis.setInterval = (callback, ms, ...args) => {
+    if (failingIntervalMs === ms) throw new Error('deliberate interval creation failure')
     const timer = originalSetInterval(callback, ms, ...args)
     realTimers.add({ timer, ms })
     return timer
@@ -305,31 +310,97 @@ try {
     const lifecycleSlots = makeSlots()
     const lifecycleConnection = makeConnection(snapshotOk)
     const ctx = new Context()
-    await ctx.plugin(TimerService)
+    const timerFiber = ctx.plugin(TimerService)
+    await timerFiber
     ctx.provide('slots', lifecycleSlots)
     ctx.provide('connection', lifecycleConnection)
     const fiber = ctx.plugin(mod)
     await fiber
     await flush()
-    const lifecycleWrapper = Object.fromEntries(lifecycleSlots.registered.map((entry) => [entry.options.name, entry]))['plugins.bundle.config'].component
+    const lifecycleRegistered = Object.fromEntries(lifecycleSlots.registered.map((entry) => [entry.options.name, entry]))
+    const lifecycleWrapper = lifecycleRegistered['plugins.bundle.config'].component
     const lifecycleElement = render(lifecycleWrapper, { view: 'page' }).tree
+    const lifecycleBarsElement = lifecycleRegistered['sidebar.footer.action'].component({ wide: true })
+    const lifecycleBars = render(lifecycleBarsElement.type, lifecycleBarsElement.props, { states: [], effects: [] })
+    const cleanupBarsLifecycle = lifecycleBars.effects[0]()
     const lifecyclePanel = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
     const cleanupLifecycle = lifecyclePanel.effects[0]()
     await flush()
-    assert([...realTimers].some((item) => item.ms === 60000), '真实 Cordis + TimerService 下客户端插件创建 60s 刷新定时器')
-    cleanupLifecycle()
-    assert(realTimers.size === 0, '客户端面板卸载清理定时器')
-    const lifecycleRemount = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
-    lifecycleRemount.effects[0]()
+    assert(realTimers.size === 2 && [...realTimers].every((item) => item.ms === 60000), '真实 Cordis + TimerService 下侧栏与面板各创建 60s 刷新定时器')
+    await timerFiber.restart()
     await flush()
-    assert(realTimers.size === 1, '重新挂载客户端面板创建定时器')
+    assert(realTimers.size === 2 && [...realTimers].every((item) => item.ms === 60000), 'TimerService 热重启后仍挂载的侧栏与面板恢复 60s 定时器')
+    cleanupLifecycle()
+    cleanupLifecycle()
+    assert(realTimers.size === 1, '面板卸载幂等清理只移除自身定时器')
+    failingIntervalMs = 60000
+    const failingPanel = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
+    let failingCleanup = null
+    let escaped = null
+    try { failingCleanup = failingPanel.effects[0]() } catch (e) { escaped = e }
+    assert(escaped === null && typeof failingCleanup === 'function', '定时器创建抛错不逃逸挂载 effect')
+    failingCleanup()
+    failingCleanup()
+    failingIntervalMs = null
+    assert(realTimers.size === 1, '失败挂载的清理回调幂等且不影响侧栏定时器')
+    const recoveredPanel = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
+    const cleanupRecovered = recoveredPanel.effects[0]()
+    await flush()
+    assert(realTimers.size === 2, '定时器异常恢复后重新挂载面板创建定时器')
+    cleanupRecovered()
+    assert(realTimers.size === 1, '恢复后的面板卸载清理定时器')
+    cleanupBarsLifecycle()
+    cleanupBarsLifecycle()
+    assert(realTimers.size === 0, '侧栏卸载幂等清理定时器')
+    const beforeUnloadPanel = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
+    beforeUnloadPanel.effects[0]()
+    await flush()
+    assert(realTimers.size === 1, '插件卸载前挂载面板创建定时器')
     await fiber.dispose()
     assert(realTimers.size === 0, '客户端插件卸载后无遗留定时器')
     await ctx.fiber.dispose()
   } finally {
+    failingIntervalMs = null
     for (const item of realTimers) originalClearInterval(item.timer)
     globalThis.setInterval = originalSetInterval
     globalThis.clearInterval = originalClearInterval
+  }
+
+  const originalIntersectionObserver = vmSandbox.IntersectionObserver
+  const observers = []
+  vmSandbox.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback; this.observed = null; this.disconnected = false; observers.push(this) }
+    observe(element) { this.observed = element }
+    disconnect() { this.disconnected = true }
+  }
+  try {
+    const visibleIntervals = []
+    const visibleConnection = makeConnection(snapshotOk)
+    const visibleSlots = makeSlots()
+    mod.apply(makeCtx({ slots: visibleSlots, connection: visibleConnection, intervals: visibleIntervals }))
+    const visibleWrapper = Object.fromEntries(visibleSlots.registered.map((entry) => [entry.options.name, entry]))['plugins.bundle.config'].component
+    const visibleElement = render(visibleWrapper, { view: 'page' }).tree
+    const visiblePanel = render(visibleElement.type, visibleElement.props, { states: [], effects: [] })
+    const fakeElement = { visible: true, checkVisibility() { return this.visible }, getClientRects() { return this.visible ? [{}] : [] } }
+    visiblePanel.tree.props.ref(fakeElement)
+    const cleanupVisible = visiblePanel.effects[0]()
+    await flush()
+    assert(visibleIntervals.length === 1 && visibleConnection.calls.length === 1, '可见面板创建 60s 轮询并刷新快照')
+    assert(observers.length === 1 && observers[0].observed === fakeElement, '面板订阅可见性观察')
+    fakeElement.visible = false
+    observers[0].callback([{ isIntersecting: false }])
+    assert(visibleIntervals[0].cleared === 1, '面板隐藏后暂停并清理自身轮询')
+    assert(visibleConnection.calls.length === 1, '隐藏期间不发起快照请求')
+    fakeElement.visible = true
+    observers[0].callback([{ isIntersecting: true }])
+    await flush()
+    assert(visibleIntervals.length === 2 && visibleIntervals[1].ms === 60000, '面板重新显示后恢复 60s 轮询')
+    assert(visibleConnection.calls.length === 2, '面板重新显示后立即刷新快照')
+    cleanupVisible()
+    assert(visibleIntervals[1].cleared === 1 && observers[0].disconnected, '面板卸载清理定时器并断开可见性观察')
+  } finally {
+    if (originalIntersectionObserver === undefined) delete vmSandbox.IntersectionObserver
+    else vmSandbox.IntersectionObserver = originalIntersectionObserver
   }
 
   await flush()

@@ -1,3 +1,5 @@
+const RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.(0|[1-9]\d*))?$/
+
 export function resolveReleaseChannel(version, tag) {
   if (typeof version !== 'string' || typeof tag !== 'string') {
     throw new Error('version and tag must be strings')
@@ -5,13 +7,14 @@ export function resolveReleaseChannel(version, tag) {
   if (tag !== `v${version}`) {
     throw new Error(`tag ${tag} does not match package version v${version}`)
   }
-  if (/^\d+\.\d+\.\d+$/.test(version)) {
-    return { npmTag: 'latest', prerelease: false }
+  const match = RELEASE_VERSION.exec(version)
+  if (match === null) {
+    throw new Error(`version ${version} must be strict SemVer X.Y.Z or X.Y.Z-beta.N`)
   }
-  if (/^\d+\.\d+\.\d+-beta\.\d+$/.test(version)) {
+  if (match[4] !== undefined) {
     return { npmTag: 'beta', prerelease: true }
   }
-  throw new Error(`version ${version} must be X.Y.Z or X.Y.Z-beta.N`)
+  return { npmTag: 'latest', prerelease: false }
 }
 
 async function main() {

@@ -24,6 +24,7 @@ try {
   let capturedHandler = null
   let intervalStarted = false
   const fakeCtx = {
+    fiber: { state: 2 },
     webServer: {
       register(route) {
         assert(route.kind === 'prefix' && route.path === '/ollama-usage', '路由注册为 /ollama-usage prefix')

@@ -102,7 +102,7 @@ dsh --profile web
 
 ## 🧩 兼容性 / Compatibility
 
-DSH 0.2.1 起兼容门禁优先读取 `engines.dsh`。当前版本 **0.1.18-beta.1** 声明 **`engines.dsh: ">=0.3.0-rc.4"`**（无上限），`@deepseek-ai/dsh-home-paths` peer 与 `dshhub.compatibility.dsh` 同为 `>=0.3.0-rc.4`，`engines.node` 保持 `>=20`。宿主与客户端插件通过 Cordis 子 fiber 同时等待 `std:timer`（DSH 0.4.0-rc.2 / 0.4.0-alpha.1）与旧宿主 `timer` 服务键（0.3.0-rc.4），并按 `includePrerelease` 规则通过 0.4.0-rc.2 兼容门禁。当前包不声明兼容 `0.3.0-rc.4` 以下宿主——更低版本仅由历史插件版本支持。
+DSH 0.2.1 起兼容门禁优先读取 `engines.dsh`。当前版本 **0.1.18-beta.1** 声明 **`engines.dsh: ">=0.1.7-rc.1"`**（无上限），`dshhub.compatibility.dsh` 同为 `>=0.1.7-rc.1`，`engines.node` 保持 `>=20`；`@deepseek-ai/dsh-home-paths` peer 使用 `>=0.1.7-rc.1 || >=0.2.0-rc.1 || >=0.2.1-rc.1 || >=0.2.3-alpha.3 || >=0.3.0-rc.4 || >=0.4.0-alpha.1`，让 npm 默认规则也能解析 0.4.0-rc.2 与旧预发布宿主。宿主与客户端插件通过 Cordis 子 fiber 同时等待 `std:timer`（DSH 0.4.0-rc.2 / 0.4.0-alpha.1）与旧宿主 `timer` 服务键（0.3.0-rc.4），并按 `includePrerelease` 规则通过 0.4.0-rc.2 兼容门禁。当前版本实测覆盖下表三版；`dsh.compatibility.dshReleases` 中的旧版本兼容声明沿用原范围保留，本轮未逐一复测，更低版本由历史插件版本支持。
 
 ### 当前版本实测（0.1.18-beta.1）
 
@@ -130,7 +130,7 @@ DSH 0.2.1 起兼容门禁优先读取 `engines.dsh`。当前版本 **0.1.18-beta
 | 0.2.1-rc.2 | ✅ 历史兼容门禁通过 |
 | 0.2.3-alpha.3 | ✅ 历史三组测试脚本 / 隔离实例 snapshot 实测 |
 
-v0.1.18-beta.1 是面向 DSH 0.4.0-rc.2 的预发布 beta（按仓库政策只通过 npm beta 渠道分发，不动 `latest`）；当前声明支持 DSH **≥0.3.0-rc.4**，更低版本请使用对应时期最后兼容的旧 npm 版本（如 **0.1.5**）。
+v0.1.18-beta.1 是面向 DSH 0.4.0-rc.2 的预发布 beta（按仓库政策只通过 npm beta 渠道分发，不动 `latest`）；当前声明支持 DSH **≥0.1.7-rc.1**，本轮实测见上表，更低版本请使用对应时期最后兼容的旧 npm 版本（如 **0.1.5**）。
 
 ## 🛠️ 开发 / Develop
 
@@ -152,7 +152,7 @@ npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-c
   详情面板 effect 真实执行、异常 RPC 降级、缺失连接与卸载时定时器清理。
 - `test/cordis-lifecycle.mjs`：真实 Cordis + Timer 服务下的路由/定时器生命周期、卸载与重载清理、周期回调刷新与旧 `timer` 服务键兼容。
 - `test/package-contents.mjs`：`npm pack --dry-run` 包内容白名单检查。
-- `test/package-compat.mjs`：`engines.dsh` 按 `includePrerelease` 精确判定 0.4.0-rc.2 与 0.3.0-rc.4，兼容声明一致性检查。
+- `test/package-compat.mjs`：严格 SemVer、锁文件版本一致性、`engines.dsh` 按 `includePrerelease` 精确判定 0.4.0-rc.2 与原下界 0.1.7-rc.1，及 peer 默认规则覆盖全部声明兼容版本。
 - `test/release-channel.mjs`：release.yml 离线通道分流（latest / beta / 非法版本拒绝）与矩阵检查。
 - `test/isolation.mjs`：在全新父沙箱中放置合成哨兵并有针对性地直接运行各测试脚本，验证调用者
   `HOME` / `DSH_HOME` 未被改动、正常与异常退出都清理本轮目录。

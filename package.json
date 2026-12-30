@@ -27,6 +27,12 @@
     },
     "compatibility": {
       "dshReleases": {
+        "0.1.7-rc.1": "compatible",
+        "0.1.7-rc.2": "compatible",
+        "0.2.0-rc.1": "compatible",
+        "0.2.1-rc.1": "compatible",
+        "0.2.1-rc.2": "compatible",
+        "0.2.3-alpha.3": "compatible",
         "0.3.0-rc.4": "compatible",
         "0.4.0-alpha.1": "compatible",
         "0.4.0-rc.2": "compatible"
@@ -51,7 +57,7 @@
       "provides": []
     },
     "compatibility": {
-      "dsh": ">=0.3.0-rc.4",
+      "dsh": ">=0.1.7-rc.1",
       "node": ">=20"
     },
     "permissions": {
@@ -67,7 +73,7 @@
     "LICENSE"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh-home-paths": ">=0.3.0-rc.4"
+    "@deepseek-ai/dsh-home-paths": ">=0.1.7-rc.1 || >=0.2.0-rc.1 || >=0.2.1-rc.1 || >=0.2.3-alpha.3 || >=0.3.0-rc.4 || >=0.4.0-alpha.1"
   },
   "repository": {
     "type": "git",
@@ -91,11 +97,11 @@
   ],
   "license": "MIT",
   "scripts": {
-    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/package-contents.mjs && node test/package-compat.mjs && node test/release-channel.mjs && node test/isolation.mjs"
+    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/refresh-lifecycle.mjs && node test/package-contents.mjs && node test/package-compat.mjs && node test/release-channel.mjs && node test/isolation.mjs"
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.3.0-rc.4"
+    "dsh": ">=0.1.7-rc.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.3.0",

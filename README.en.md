@@ -99,7 +99,7 @@ The screenshots below come from a throwaway local preview instance; the example 
 
 ## 🧩 兼容性 / Compatibility
 
-Since DSH 0.2.1 the compatibility gate prefers `engines.dsh`. The current release **0.1.18-beta.1** declares **`engines.dsh: ">=0.3.0-rc.4"`** (no upper bound), keeps the `@deepseek-ai/dsh-home-paths` peer and `dshhub.compatibility.dsh` at `>=0.3.0-rc.4`, and keeps `engines.node` at `>=20`. The host and client plugins wait through Cordis child fibers for both `std:timer` (DSH 0.4.0-rc.2 / 0.4.0-alpha.1) and the legacy `timer` service key (0.3.0-rc.4), and pass the 0.4.0-rc.2 gate under the `includePrerelease` rule. The current package does not claim compatibility with hosts below `0.3.0-rc.4` — older hosts were supported only by historical plugin versions.
+Since DSH 0.2.1 the compatibility gate prefers `engines.dsh`. The current release **0.1.18-beta.1** declares **`engines.dsh: ">=0.1.7-rc.1"`** (no upper bound), keeps `dshhub.compatibility.dsh` at `>=0.1.7-rc.1` and `engines.node` at `>=20`, and sets the `@deepseek-ai/dsh-home-paths` peer to `>=0.1.7-rc.1 || >=0.2.0-rc.1 || >=0.2.1-rc.1 || >=0.2.3-alpha.3 || >=0.3.0-rc.4 || >=0.4.0-alpha.1` so npm default resolution also accepts 0.4.0-rc.2 and legacy prerelease hosts. The host and client plugins wait through Cordis child fibers for both `std:timer` (DSH 0.4.0-rc.2 / 0.4.0-alpha.1) and the legacy `timer` service key (0.3.0-rc.4), and pass the 0.4.0-rc.2 gate under the `includePrerelease` rule. This release was actually verified on the three hosts in the table below; older `dsh.compatibility.dshReleases` declarations keep the original range but were not rerun this round, and older hosts were supported only by historical plugin versions.
 
 ### Current release verification (0.1.18-beta.1)
 
@@ -127,7 +127,7 @@ Since DSH 0.2.1 the compatibility gate prefers `engines.dsh`. The current releas
 | 0.2.1-rc.2 | ✅ Historical gate |
 | 0.2.3-alpha.3 | ✅ Historical test scripts / isolated snapshot |
 
-v0.1.18-beta.1 is a prerelease beta for DSH 0.4.0-rc.2 (per repo policy it ships only through the npm beta tag and never moves `latest`). The current declaration supports DSH **≥0.3.0-rc.4**; for older hosts use the last compatible npm release from that era (for example **0.1.5**).
+v0.1.18-beta.1 is a prerelease beta for DSH 0.4.0-rc.2 (per repo policy it ships only through the npm beta tag and never moves `latest`). The current declaration supports DSH **≥0.1.7-rc.1** (see the verified table above); for older hosts use the last compatible npm release from that era (for example **0.1.5**).
 
 ## 🛠️ 开发 / Develop
 
@@ -151,7 +151,7 @@ Every test script (including running `node test/<script>.mjs` directly) creates 
   detail-panel effect execution, abnormal RPC fallback, missing-connection fallback and unmount timer cleanup.
 - `test/cordis-lifecycle.mjs`: route/timer lifecycle, unload and reload cleanup, periodic refresh callback and legacy `timer` service-key compatibility on real Cordis + Timer services.
 - `test/package-contents.mjs`: `npm pack --dry-run` packed-file whitelist check.
-- `test/package-compat.mjs`: exact `includePrerelease` `engines.dsh` checks for 0.4.0-rc.2 and 0.3.0-rc.4 plus declaration consistency.
+- `test/package-compat.mjs`: strict SemVer, lockfile version consistency, exact `includePrerelease` `engines.dsh` checks for 0.4.0-rc.2 and the original 0.1.7-rc.1 floor, plus peer default-resolution coverage for every declared compatible version.
 - `test/release-channel.mjs`: offline release.yml channel split (latest / beta / invalid rejection) and matrix checks.
 - `test/isolation.mjs`: runs each test script directly inside a fresh parent sandbox with synthetic
   caller `HOME` / `DSH_HOME` sentinels and verifies those sentinels stay untouched and the sandbox is
