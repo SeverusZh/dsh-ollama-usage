@@ -1,10 +1,14 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { createTestSandbox } from './sandbox.mjs'
 import { classifyGhLookup, classifyNpmLookup, classifyVersion, validateVersionSources } from '../scripts/release-channel.mjs'
 const assert = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); throw new Error(`FAIL: ${msg}`) } console.log('ok:', msg) }
 const throws = (fn, msg) => { let error = null; try { fn() } catch (caught) { error = caught } assert(error !== null, msg) }
+const ambientFiles = ['GITHUB_OUTPUT', 'GITHUB_ENV', 'GITHUB_STEP_SUMMARY'].map((key) => {
+  const path = process.env[key]
+  return path ? { key, path, content: existsSync(path) ? readFileSync(path, 'utf8') : null } : null
+}).filter(Boolean)
 const sandbox = createTestSandbox('release-channel')
 const scratch = mkdtempSync(join(sandbox.tmp, 'release-channel-'))
 const scriptSource = readFileSync(new URL('../scripts/release-channel.mjs', import.meta.url), 'utf8')
@@ -17,13 +21,24 @@ writeFileSync(join(binDir, 'npm'), '#!/bin/sh\nprintf \'npm %s\\n\' "$*" >> "$FA
 writeFileSync(join(binDir, 'gh'), '#!/bin/sh\nprintf \'gh %s\\n\' "$*" >> "$FAKE_LOG"\nif [ "$1" = "release" ] && [ "$2" = "view" ]; then\n  [ -n "$FAKE_GH_STDOUT" ] && printf \'%s\' "$FAKE_GH_STDOUT"\n  [ -n "$FAKE_GH_STDERR" ] && printf \'%s\' "$FAKE_GH_STDERR" >&2\n  exit "${FAKE_GH_EXIT:-0}"\nfi\nexit "${FAKE_GH_CREATE_EXIT:-0}"\n')
 chmodSync(join(binDir, 'npm'), 0o755); chmodSync(join(binDir, 'gh'), 0o755)
 const tgz = join(scratch, 'dsh-ollama-usage-0.1.18-beta.1.tgz'); writeFileSync(tgz, 'tgz')
-const baseEnv = { ...process.env, PATH: binDir + ':' + process.env.PATH, FAKE_LOG: logFile }
+const SYSTEM_ENV_KEYS = ['SystemRoot', 'COMSPEC', 'PATHEXT']
+const AMBIENT_TEST_KEYS = ['GITHUB_OUTPUT', 'GITHUB_ENV', 'GITHUB_STEP_SUMMARY', 'GITHUB_REF_NAME', 'GITHUB_REF', 'GITHUB_BASE_REF', 'CHANNEL', 'PRERELEASE', 'NPM_TAG', 'NAME', 'VERSION', 'TAG', 'TGZ']
+function childEnv(extra = {}) {
+  const env = { HOME: sandbox.home, USERPROFILE: sandbox.home, TMPDIR: sandbox.tmp, TEMP: sandbox.tmp, TMP: sandbox.tmp, FAKE_LOG: logFile, PATH: `${binDir}${delimiter}${process.env.PATH ?? ''}` }
+  for (const key of SYSTEM_ENV_KEYS) if (process.env[key] !== undefined) env[key] = process.env[key]
+  for (const key of AMBIENT_TEST_KEYS) delete env[key]
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === undefined) delete env[key]
+    else env[key] = String(value)
+  }
+  return env
+}
 function resetLog() { rmSync(logFile, { force: true }) }
 function calls() { return existsSync(logFile) ? readFileSync(logFile, 'utf8').trim().split('\n').filter(Boolean) : [] }
 function runCli(args, env = {}) {
   resetLog()
   if (existsSync(outputFile)) rmSync(outputFile, { force: true })
-  const result = spawnSync(process.execPath, [script, ...args], { cwd: fixture, env: { ...baseEnv, ...env }, encoding: 'utf8' })
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: fixture, env: childEnv(env), encoding: 'utf8' })
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, output: existsSync(outputFile) ? readFileSync(outputFile, 'utf8') : '', calls: calls() }
 }
 function writeFixture(version, overrides = {}) {
@@ -44,6 +59,7 @@ try {
     const res = resolve(version, 'v' + version); assert(res.status === 0 && res.output.includes('channel=' + channel) && res.output.includes('prerelease=' + prerelease) && res.output.includes('name=release-fixture') && res.output.includes('version=' + version) && res.output.includes('npm_tag=' + npmTag), `resolve 正例 ${version}`)
   }
   // resolve 负例
+  assert(!('GITHUB_OUTPUT' in childEnv({ GITHUB_REF_NAME: 'v0.1.18' })) && !('GITHUB_REF_NAME' in childEnv()) && !('CHANNEL' in childEnv()), '子进程 env 显式剥离 ambient CI 变量')
   const badVersions = [['0.1.018', 'v0.1.018'], ['0.1.18-beta.01', 'v0.1.18-beta.01'], ['01.2.3', 'v01.2.3'], ['0.1.18', '0.1.18'], ['0.1.18', 'vv0.1.18'], ['0.1.18-beta.1', 'v0.1.18-beta.2']]
   for (const [version, tag] of badVersions) {
     const res = resolve(version, tag); assert(res.status !== 0 && res.output === '', `resolve 拒绝非法版本/tag ${version}/${tag}`)
@@ -57,7 +73,7 @@ try {
     const env = label === '缺 GITHUB_OUTPUT' ? { GITHUB_REF_NAME: tag } : { GITHUB_REF_NAME: tag, GITHUB_OUTPUT: outputFile }
     writeFixture(version, overrides)
     resetLog()
-    const res = spawnSync(process.execPath, [script, 'resolve'], { cwd: fixture, env: { ...baseEnv, ...env }, encoding: 'utf8' }); assert(res.status !== 0 && !existsSync(outputFile), `resolve 拒绝 ${label}`)
+    const res = spawnSync(process.execPath, [script, 'resolve'], { cwd: fixture, env: childEnv(env), encoding: 'utf8' }); assert(res.status !== 0 && !existsSync(outputFile), `resolve 拒绝 ${label}`)
   }
   // publish 矩阵
   const pubBase = { CHANNEL: 'beta', PRERELEASE: 'true', NAME: 'release-fixture', VERSION: '0.1.18-beta.1' }
@@ -152,6 +168,7 @@ try {
   assert(scriptText.includes("'--tag', 'beta'") && scriptText.includes("'--prerelease'"), 'CLI 按通道追加 --tag beta / --prerelease')
   const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
   assert(ci.includes("'0.4.0-rc.2'") && ci.includes("'0.4.0-alpha.1'") && ci.includes("'0.3.0-rc.4'") && ci.includes('npm test'), 'CI 宿主矩阵包含 rc.2 并保留旧基线且跑 npm test')
+  for (const file of ambientFiles) assert((existsSync(file.path) ? readFileSync(file.path, 'utf8') : null) === file.content, `未修改 ambient ${file.key}`)
   console.log('\nALL RELEASE CHANNEL TESTS PASSED')
 } finally {
   rmSync(scratch, { recursive: true, force: true })
