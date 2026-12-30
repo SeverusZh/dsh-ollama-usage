@@ -67,6 +67,10 @@ try {
     effect(fn) {
       return fn()
     },
+    inject(keys, callback) {
+      if (keys.includes('std:timer') || keys.includes('timer')) callback(this)
+      return { dispose() {} }
+    },
     interval() {
       return () => {}
     },

@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.1.18-beta.1 - 2026-12-30
+
+### 兼容性
+
+- **DSH 0.4.0-rc.2**：`@deepseek-ai/cordis-plugin-timer@1.4.0` 将服务键迁至 `std:timer`。
+  宿主与客户端插件改为经 Cordis 子 fiber 同时等待 `std:timer` 与旧宿主 `timer` 服务键，
+  插件主 fiber 不再因 `inject: ['timer', ...]` 缺失停在 pending；插件卸载或组件卸载时
+  定时器全部释放。
+- `engines.dsh`、`dshhub.compatibility.dsh` 与 `@deepseek-ai/dsh-home-paths` peer 下界
+  统一收紧为已实测的 `>=0.3.0-rc.4`，按 `includePrerelease` 规则通过 `0.4.0-rc.2`；
+  CI 宿主矩阵加入 `0.4.0-rc.2` 并保留 `0.4.0-alpha.1`、`0.3.0-rc.4`。
+
+### 发布
+
+- 既有 `release.yml` 按版本分流：正式 `X.Y.Z` 发布 npm 默认 `latest` 与非 prerelease
+  GitHub Release；`X.Y.Z-beta.N` 发布 `--tag beta` 与 `--prerelease`；其他预发布格式拒绝。
+  保留 tag/package.json 版本一致性校验与 npm/GitHub Release 幂等跳过。
+
+### 验证
+
+- 通过全量单测与真实宿主（`0.4.0-rc.2` / `0.4.0-alpha.1` / `0.3.0-rc.4`）隔离冒烟；
+  在无头浏览器中验证用量面板渲染、60s 客户端定时刷新创建与面板卸载清理。
+
 ## 0.1.17 - 2026-11-29
 
 ### 兼容性

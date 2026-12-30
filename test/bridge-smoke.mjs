@@ -41,6 +41,10 @@ try {
       assert(typeof disposer === 'function', `effect disposer: ${label}`)
       return disposer
     },
+    inject(keys, callback) {
+      if (keys.includes('std:timer') || keys.includes('timer')) callback(this)
+      return { dispose() {} }
+    },
     interval() {
       intervalStarted = true
       return () => {}

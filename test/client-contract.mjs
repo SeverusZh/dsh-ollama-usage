@@ -68,17 +68,35 @@ function makeSlots() {
   }
 }
 
-function makeCtx({ slots, connection, intervals }) {
-  return {
-    get(name) {
-      if (name === 'slots') return slots
-      if (name === 'connection') return connection
-      return undefined
+function makeCtx({ slots, connection, intervals, timerKey = 'std:timer', deferTimer = false }) {
+  const injected = []
+  const deferred = []
+  const timerCtx = {
+    effect(fn) {
+      return fn()
     },
     interval(callback, ms) {
       const record = { callback, ms, cleared: 0 }
       intervals.push(record)
       return () => { record.cleared++ }
+    },
+  }
+  return {
+    injected,
+    activateTimer() {
+      for (const start of deferred.splice(0)) start()
+    },
+    get(name) {
+      if (name === 'slots') return slots
+      if (name === 'connection') return connection
+      return undefined
+    },
+    inject(keys, callback) {
+      injected.push(...keys)
+      if (!keys.includes(timerKey)) return { dispose() {} }
+      if (deferTimer) deferred.push(() => callback(timerCtx))
+      else callback(timerCtx)
+      return { dispose() {} }
     },
   }
 }
@@ -133,12 +151,14 @@ try {
     if (specifier === 'react') return React
     throw new Error(`unexpected require: ${specifier}`)
   })
-  assert(Array.isArray(mod.inject) && mod.inject.join(',') === 'slots,connection,timer', 'Cordis inject 声明 slots/connection/timer')
+  assert(Array.isArray(mod.inject) && mod.inject.join(',') === 'slots,connection', 'Cordis inject 声明 slots/connection,定时器经子 fiber 注入')
 
   const slots = makeSlots()
   const intervals = []
   const connection = makeConnection(snapshotOk)
-  mod.apply(makeCtx({ slots, connection, intervals }))
+  const rootCtx = makeCtx({ slots, connection, intervals })
+  mod.apply(rootCtx)
+  assert(rootCtx.injected.join(',') === 'std:timer,timer', '客户端同时等待 std:timer 与旧宿主 timer 服务键')
 
   assert(slots.injected.join(',') === 'tool.view.cordis,plugins.bundle.config,sidebar.footer.action', 'slots.inject 覆盖三个槽位')
   const registered = Object.fromEntries(slots.registered.map((entry) => [entry.options.name, entry]))
@@ -153,7 +173,7 @@ try {
   assert(typeof panelElement.type === 'function', '插件详情页包装组件渲染 OllamaUsagePanel')
   const panelStore = { states: [], effects: [] }
   const panel = render(panelElement.type, panelElement.props, panelStore)
-  assert(textOf(panel.tree).includes('⚡ Ollama 用量') && textOf(panel.tree).includes('dsh-ollama-usage · v0.1.18-beta.0'), '详情页面板渲染标题与 beta 候选版本号')
+  assert(textOf(panel.tree).includes('⚡ Ollama 用量') && textOf(panel.tree).includes('dsh-ollama-usage · v0.1.18-beta.1'), '详情页面板渲染标题与 beta 候选版本号')
   assert(panel.effects.length === 1, '详情页面板注册首次 snapshot effect')
   const cleanupPanel = panel.effects[0]()
   await flush()
@@ -235,6 +255,82 @@ try {
   assert(textOf(fallbackLoaded.tree).includes('Ollama 未登录'), 'connection 缺失时侧栏降级不抛错')
   cleanupFallback()
   assert(noConnIntervals[0].cleared === 1, 'connection 缺失路径仍清理定时器')
+
+  const legacySlots = makeSlots()
+  const legacyIntervals = []
+  const legacyConnection = makeConnection(snapshotOk)
+  const legacyCtx = makeCtx({ slots: legacySlots, connection: legacyConnection, intervals: legacyIntervals, timerKey: 'timer' })
+  mod.apply(legacyCtx)
+  assert(legacyCtx.injected.join(',') === 'std:timer,timer', '旧宿主同样请求双服务键且只激活存在的 timer')
+  const legacyWrapper = Object.fromEntries(legacySlots.registered.map((entry) => [entry.options.name, entry]))['sidebar.footer.action'].component
+  const legacyStore = { states: [], effects: [] }
+  const legacyInitial = render(legacyWrapper({ wide: true }).type, legacyWrapper({ wide: true }).props, legacyStore)
+  const cleanupLegacy = legacyInitial.effects[0]()
+  await flush()
+  assert(legacyIntervals.length === 1 && legacyIntervals[0].ms === 60000, '旧宿主 timer 服务键同样创建 60s 刷新定时器')
+  cleanupLegacy()
+  assert(legacyIntervals[0].cleared === 1, '旧宿主定时器在组件卸载时清理')
+
+  const deferredSlots = makeSlots()
+  const deferredIntervals = []
+  const deferredCtx = makeCtx({ slots: deferredSlots, connection: makeConnection(snapshotOk), intervals: deferredIntervals, deferTimer: true })
+  mod.apply(deferredCtx)
+  const deferredWrapper = Object.fromEntries(deferredSlots.registered.map((entry) => [entry.options.name, entry]))['plugins.bundle.config'].component
+  const deferredElement = render(deferredWrapper, { view: 'page' }).tree
+  const deferredStore = { states: [], effects: [] }
+  const deferredPanel = render(deferredElement.type, deferredElement.props, deferredStore)
+  const cleanupDeferred = deferredPanel.effects[0]()
+  await flush()
+  assert(deferredIntervals.length === 0, 'timer 服务就绪前组件不直接访问未注入服务')
+  deferredCtx.activateTimer()
+  assert(deferredIntervals.length === 1 && deferredIntervals[0].ms === 60000, 'timer 服务就绪后补建 60s 刷新定时器')
+  cleanupDeferred()
+  assert(deferredIntervals[0].cleared === 1, '延迟注入的定时器在组件卸载时清理')
+
+  const { Context } = await import('@deepseek-ai/cordis')
+  const { default: TimerService } = await import('@deepseek-ai/cordis-plugin-timer')
+  const realTimers = new Set()
+  const originalSetInterval = globalThis.setInterval
+  const originalClearInterval = globalThis.clearInterval
+  globalThis.setInterval = (callback, ms, ...args) => {
+    const timer = originalSetInterval(callback, ms, ...args)
+    realTimers.add({ timer, ms })
+    return timer
+  }
+  globalThis.clearInterval = (timer) => {
+    for (const item of realTimers) if (item.timer === timer) realTimers.delete(item)
+    return originalClearInterval(timer)
+  }
+  try {
+    const lifecycleSlots = makeSlots()
+    const lifecycleConnection = makeConnection(snapshotOk)
+    const ctx = new Context()
+    await ctx.plugin(TimerService)
+    ctx.provide('slots', lifecycleSlots)
+    ctx.provide('connection', lifecycleConnection)
+    const fiber = ctx.plugin(mod)
+    await fiber
+    await flush()
+    const lifecycleWrapper = Object.fromEntries(lifecycleSlots.registered.map((entry) => [entry.options.name, entry]))['plugins.bundle.config'].component
+    const lifecycleElement = render(lifecycleWrapper, { view: 'page' }).tree
+    const lifecyclePanel = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
+    const cleanupLifecycle = lifecyclePanel.effects[0]()
+    await flush()
+    assert([...realTimers].some((item) => item.ms === 60000), '真实 Cordis + TimerService 下客户端插件创建 60s 刷新定时器')
+    cleanupLifecycle()
+    assert(realTimers.size === 0, '客户端面板卸载清理定时器')
+    const lifecycleRemount = render(lifecycleElement.type, lifecycleElement.props, { states: [], effects: [] })
+    lifecycleRemount.effects[0]()
+    await flush()
+    assert(realTimers.size === 1, '重新挂载客户端面板创建定时器')
+    await fiber.dispose()
+    assert(realTimers.size === 0, '客户端插件卸载后无遗留定时器')
+    await ctx.fiber.dispose()
+  } finally {
+    for (const item of realTimers) originalClearInterval(item.timer)
+    globalThis.setInterval = originalSetInterval
+    globalThis.clearInterval = originalClearInterval
+  }
 
   await flush()
   assert(unhandled.length === 0, '异常 RPC 路径没有未处理的 Promise 拒绝')

@@ -143,6 +143,14 @@ try {
   }
   assert(launchUrl !== undefined, '宿主进程加载插件并注册 /ollama-usage 路由')
   assert(serverErrors === '' || !/ollama-usage/.test(serverErrors), '宿主启动无插件错误日志')
+  const timerPattern = /\[ollama-usage\] 自动刷新定时器已启动: (std:timer|timer)/
+  const timerDeadline = Date.now() + 10000
+  while (Date.now() < timerDeadline && !timerPattern.test(serverOutput)) await sleep(100)
+  const timerMatch = serverOutput.match(timerPattern)
+  assert(timerMatch !== null, '宿主 timer 服务注入成功并启动自动刷新定时器')
+  if (dshVersion === '0.4.0-rc.2') {
+    assert(timerMatch[1] === 'std:timer', 'DSH 0.4.0-rc.2 通过 std:timer 服务键注入定时器')
+  }
   if (process.env.DSH_SMOKE_INJECT_FAILURE === 'after-start') {
     throw new Error('injected failure after server start')
   }

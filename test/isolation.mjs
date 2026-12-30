@@ -65,6 +65,8 @@ try {
     'client-contract.mjs',
     'cordis-lifecycle.mjs',
     'package-contents.mjs',
+    'package-compat.mjs',
+    'release-channel.mjs',
   ]
   for (const script of scripts) {
     const result = spawnSync(process.execPath, [join(repoRoot, 'test', script)], {
