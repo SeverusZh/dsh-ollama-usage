@@ -13,7 +13,7 @@ const sandbox = createTestSandbox('package-contents')
 try {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json'], {
+  const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
     cwd: root,
     encoding: 'utf8',
     env: {

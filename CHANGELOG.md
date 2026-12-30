@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 刷新与凭证生命周期隔离：每实例/凭证版本持有 epoch 与可取消 AbortController；
   插件卸载、`forget` 或更换/清除 Key 时立即 abort 在途 fetch，迟到 200/401/403
   均被丢弃，不改写凭证、快照、历史或 `auth` 状态。
+- 共享 `usage.json` 改为跨进程锁 + 原子 rename 事务，持久 `credRev` 比较并交换与
+  `lastAppliedSeq` 序号拒绝乱序/跨进程旧响应；候选 Key 使用独立请求控制器，
+  401/403 仅在匹配当前已存凭证时清除，避免误删已存 Key。
+- 重叠实例路由交接、统一 20s 超时合并取消；`npm pack` 自动将客户端版本号同步为
+  `package.json` 版本，README 测试清单补列 `refresh-lifecycle`。
 - 客户端定时器桥接支持 TimerService 热重启后为仍挂载的侧栏/面板恢复 60s 轮询，
   `interval` 创建抛错不逃逸挂载 effect，清理回调幂等只清自身 timer；窄屏返回插件
   列表隐藏详情面板时暂停面板轮询，重新显示后恢复。

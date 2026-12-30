@@ -137,7 +137,7 @@ v0.1.18-beta.1 是面向 DSH 0.4.0-rc.2 的预发布 beta（按仓库政策只�
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → package-contents → package-compat → release-channel → isolation
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → refresh-lifecycle → package-contents → package-compat → release-channel → isolation
 ```
 
 每个测试脚本（含直接 `node test/<script>.mjs` 单跑）都会在加载被测代码前创建并校验本轮独占的 `HOME` / `DSH_HOME` / XDG / 临时目录，正常与异常退出只清理本轮目录；网络请求经本地 fetch 替身，未预期请求直接拒绝并记录。

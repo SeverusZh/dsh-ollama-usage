@@ -75,6 +75,7 @@ try {
   class FakeWebServer extends Service {
     constructor(serviceCtx) { super(serviceCtx, 'webServer') }
     register(route) {
+      if ([...routes].some((item) => item.path === route.path)) throw new Error('duplicate prefix route: ' + route.path)
       routes.add(route)
       return () => { routes.delete(route) }
     }
@@ -110,6 +111,11 @@ try {
     return fiber
   }
 
+  async function waitForPlan(plan) {
+    for (let i = 0; i < 100 && !requests.some((item) => item.plan === plan); i++) await new Promise((resolve) => setTimeout(resolve, 5))
+    assert(requests.some((item) => item.plan === plan), '请求已发起')
+  }
+
   function currentInterval() {
     const record = [...intervalRecords].reverse().find((item) => item.delay === 600000 && activeIntervals.has(item.timer))
     assert(record !== undefined, '存在活动的 10 分钟自动刷新定时器')
@@ -132,7 +138,8 @@ try {
   const oldPending = deferred()
   plans.push(oldPending)
   const oldRefresh = currentInterval().callback()
-  assert(requests.length === 2 && requests[1].plan === oldPending, '周期刷新发起挂起请求')
+  await waitForPlan(oldPending)
+  assert(requests.at(-1).plan === oldPending, '周期刷新发起挂起请求')
   await fiber.dispose()
   assert(oldPending.signal.aborted === true, '卸载旧实例立即 abort 在途 fetch')
   assert(routes.size === 0 && activeIntervals.size === 0, '旧实例卸载清理路由与定时器')
@@ -156,6 +163,7 @@ try {
   const forgetPending = deferred()
   plans.push(forgetPending)
   const forgetRefresh = currentInterval().callback()
+  await waitForPlan(forgetPending)
   assert(requests.at(-1).plan === forgetPending, '同实例周期刷新发起挂起请求')
   const beforeForget = readUsage()
   const forgotten = await rpc('forget')
@@ -175,6 +183,7 @@ try {
     const pending = deferred()
     plans.push(pending)
     const refresh = currentInterval().callback()
+    await waitForPlan(pending)
     const beforeReplace = readUsage()
     plans.push(immediate(50))
     const replaced = await rpc('check', { token: 'dummy-new' })
@@ -195,6 +204,7 @@ try {
   const initialPending = deferred()
   plans.push(initialPending)
   fiber = await startInstance(ctx)
+  await waitForPlan(initialPending)
   assert(requests.at(-1).plan === initialPending, '首次自动刷新发起挂起请求')
   const beforeInitialForget = readUsage()
   const initialForget = await rpc('forget')
@@ -210,10 +220,12 @@ try {
   const oldInstancePending = deferred()
   plans.push(oldInstancePending)
   const oldInstance = await startInstance(ctx)
+  await waitForPlan(oldInstancePending)
   const beforeOverlap = readUsage()
   const newInstancePending = deferred()
   plans.push(newInstancePending)
   const newInstance = await startInstance(ctx)
+  await waitForPlan(newInstancePending)
   assert(requests.at(-1).plan === newInstancePending && newInstancePending.signal.aborted === false, '新实例在途请求独立于旧实例')
   await oldInstance.dispose()
   assert(oldInstancePending.signal.aborted === true, '旧实例卸载只 abort 自己的在途请求')
@@ -224,8 +236,52 @@ try {
   assert(afterOverlap.token === 'dummy-old' && afterOverlap.usage.sessionPercent === 60, '新实例在途响应成功写入')
   assert(beforeOverlap.usage.sessionPercent === 10, '重叠前磁盘基线正确')
   assert(newInstance.state === 2 && routes.size === 1 && activeIntervals.size === 1, '旧实例卸载后新实例仍活跃')
+  assert((await rpc('auth-state')).ok === true, '旧实例卸载后新实例接管 RPC 路由')
   await newInstance.dispose()
   assert(routes.size === 0 && activeIntervals.size === 0, '最终卸载无路由与定时器残留')
+
+  for (const status of [200, 401, 403]) {
+    fiber = await setupWithToken(ctx, 'dummy-new')
+    const firstPending = deferred()
+    plans.push(firstPending)
+    const first = rpc('check')
+    await waitForPlan(firstPending)
+    plans.push(immediate(80))
+    const second = await rpc('check')
+    assert(second.ok === true && readUsage().usage.sessionPercent === 20, `同 Key 后发请求成功(${status})`)
+    const before = readUsage()
+    firstPending.resolve(balanceResponse(status, 10))
+    const late = await first
+    await flush()
+    const after = readUsage()
+    assert(late.error?.code === 'stale' && after.token === 'dummy-new' && after.usage.sessionPercent === 20 && after.history.length === before.history.length, `同 Key 迟到 ${status} 不覆盖快照或清除凭证`)
+    await fiber.dispose()
+  }
+
+  for (const status of [401, 403]) {
+    fiber = await setupWithToken(ctx, 'dummy-new')
+    const before = readUsage()
+    const pending = deferred()
+    plans.push(pending)
+    const attempted = rpc('check', { token: 'dummy-candidate-invalid' })
+    await waitForPlan(pending)
+    pending.resolve(balanceResponse(status, 10))
+    const result = await attempted
+    assert(result.error?.code === 'unauthorized' && JSON.stringify(readUsage()) === JSON.stringify(before), `无效候选 ${status} 不删除已存凭证`)
+    await fiber.dispose()
+  }
+
+  fiber = await setupWithToken(ctx, 'dummy-old')
+  const manualPending = deferred()
+  plans.push(manualPending)
+  const manual = rpc('check', { token: 'dummy-manual-replacement' })
+  await waitForPlan(manualPending)
+  plans.push(immediate(80))
+  await currentInterval().callback()
+  manualPending.resolve(balanceResponse(200, 31))
+  const manualResult = await manual
+  assert(manualPending.signal.aborted === false && manualResult.ok === true && readUsage().token === 'dummy-manual-replacement' && readUsage().usage.sessionPercent === 69, '手动换 Key 期间周期刷新不取消候选请求')
+  await fiber.dispose()
 
   console.log('\nALL REFRESH LIFECYCLE TESTS PASSED')
 } finally {

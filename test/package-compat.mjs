@@ -1,6 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import semver from 'semver'
 import { createTestSandbox } from './sandbox.mjs'
+import { stampClientVersion } from '../scripts/stamp-client-version.mjs'
 
 const assert = (cond, msg) => {
   if (!cond) { console.error('FAIL:', msg); throw new Error(`FAIL: ${msg}`) }
@@ -37,6 +41,13 @@ try {
     assert(semver.satisfies(version, range, { includePrerelease: true }), `engines.dsh 接受声明兼容版本 ${version}`)
     assert(semver.satisfies(version, peerRange), `npm 默认 peer 规则接受声明兼容版本 ${version}`)
   }
+  assert(stampClientVersion("'dsh-ollama-usage · v0.0.0'", '0.1.18').includes("'dsh-ollama-usage · v0.1.18'"), '升到 0.1.18 时客户端版本戳随清单版本生成')
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  execFileSync('npm', ['pack', '--pack-destination', sandbox.assertInside(sandbox.root), '--json'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, npm_config_cache: sandbox.assertInside(join(sandbox.root, 'npm-cache')), npm_config_userconfig: sandbox.assertInside(join(sandbox.home, '.npmrc')), npm_config_update_notifier: 'false' },
+  })
+  const packedClient = execFileSync('tar', ['-xOzf', join(sandbox.root, `dsh-ollama-usage-${manifest.version}.tgz`), 'package/lib/client.js'], { encoding: 'utf8' })
+  assert(packedClient.includes(`'dsh-ollama-usage · v${manifest.version}'`), '实际打包的客户端版本与 package.json 版本一致')
   console.log('\nALL PACKAGE COMPATIBILITY TESTS PASSED')
 } finally {
   sandbox.cleanup()

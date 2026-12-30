@@ -134,7 +134,7 @@ v0.1.18-beta.1 is a prerelease beta for DSH 0.4.0-rc.2 (per repo policy it ships
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → package-contents → package-compat → release-channel → isolation
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → refresh-lifecycle → package-contents → package-compat → release-channel → isolation
 ```
 
 Every test script (including running `node test/<script>.mjs` directly) creates and validates its own exclusive `HOME` / `DSH_HOME` / XDG / temp directories before loading code under test, cleans only its own directory on normal or abnormal exit, and uses a local fetch stub that rejects and records unexpected requests.
