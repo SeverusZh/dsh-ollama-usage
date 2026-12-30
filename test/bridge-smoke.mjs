@@ -24,6 +24,7 @@ try {
   let capturedHandler = null
   let intervalStarted = false
   const fakeCtx = {
+    fiber: { state: 2 },
     webServer: {
       register(route) {
         assert(route.kind === 'prefix' && route.path === '/ollama-usage', '路由注册为 /ollama-usage prefix')
@@ -40,6 +41,10 @@ try {
       const disposer = fn()
       assert(typeof disposer === 'function', `effect disposer: ${label}`)
       return disposer
+    },
+    inject(keys, callback) {
+      if (keys.includes('std:timer') || keys.includes('timer')) callback(this)
+      return { dispose() {} }
     },
     interval() {
       intervalStarted = true

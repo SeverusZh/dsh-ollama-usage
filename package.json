@@ -1,6 +1,6 @@
 {
   "name": "dsh-ollama-usage",
-  "version": "0.1.18-beta.0",
+  "version": "0.1.18-beta.1",
   "description": "DeepSeek Harness 插件:可视化 Ollama Cloud 账号用量余量(每 5 小时会话用量 + 周用量),支持侧边栏双横条、插件详情页完整面板、API Key 与用量快照持久化、自动刷新与登录引导。Ollama Pro usage & remaining-quota visualization for DeepSeek Harness: 5-hour session + weekly quota bars in the sidebar footer, a full panel on the plugin's own detail page, persisted API key and usage snapshots, auto-refresh and login guidance.",
   "type": "module",
   "main": "lib/index.js",
@@ -34,7 +34,8 @@
         "0.2.1-rc.2": "compatible",
         "0.2.3-alpha.3": "compatible",
         "0.3.0-rc.4": "compatible",
-        "0.4.0-alpha.1": "compatible"
+        "0.4.0-alpha.1": "compatible",
+        "0.4.0-rc.2": "compatible"
       },
       "node": ">=20"
     }
@@ -72,7 +73,7 @@
     "LICENSE"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh-home-paths": ">=0.1.7-rc.1"
+    "@deepseek-ai/dsh-home-paths": ">=0.1.7-rc.1 || >=0.2.0-rc.1 || >=0.2.1-rc.1 || >=0.2.3-alpha.3 || >=0.3.0-rc.4 || >=0.4.0-alpha.1"
   },
   "repository": {
     "type": "git",
@@ -96,15 +97,17 @@
   ],
   "license": "MIT",
   "scripts": {
-    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/package-contents.mjs && node test/isolation.mjs"
+    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/refresh-lifecycle.mjs && node test/state-consistency.mjs && node test/package-contents.mjs && node test/package-compat.mjs && node test/release-channel.mjs && node test/isolation.mjs",
+    "sync-version": "node scripts/sync-client-version.mjs"
   },
   "engines": {
     "node": ">=20",
     "dsh": ">=0.1.7-rc.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.2-alpha.3",
-    "@deepseek-ai/cordis-plugin-timer": "~1.3.2-alpha.3",
-    "@deepseek-ai/dsh-home-paths": "^0.4.0-alpha.1"
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/cordis-plugin-timer": "~1.4.0",
+    "@deepseek-ai/dsh-home-paths": "^0.4.0-rc.2",
+    "semver": "^7.8.6"
   }
 }

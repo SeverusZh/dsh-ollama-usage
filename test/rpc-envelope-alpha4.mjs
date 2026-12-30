@@ -48,6 +48,7 @@ try {
   const { default: plugin } = await import('../lib/index.js')
   let capturedHandler = null
   const fakeCtx = {
+    fiber: { state: 2 },
     webServer: {
       register(route) {
         capturedHandler = route.handler
@@ -60,6 +61,10 @@ try {
     },
     effect(fn) {
       return fn()
+    },
+    inject(keys, callback) {
+      if (keys.includes('std:timer') || keys.includes('timer')) callback(this)
+      return { dispose() {} }
     },
     interval() {
       return () => {}

@@ -13,7 +13,7 @@ const sandbox = createTestSandbox('package-contents')
 try {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json'], {
+  const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
     cwd: root,
     encoding: 'utf8',
     env: {
@@ -26,7 +26,7 @@ try {
   const entry = Object.values(packed)[0]
   assert(entry !== undefined && entry.name === manifest.name && entry.version === manifest.version, '打包元数据与 package.json 一致')
 
-  const required = ['package.json', 'lib/index.js', 'lib/client.js', 'cordis.patch.yml', 'README.md', 'README.en.md', 'LICENSE']
+  const required = ['package.json', 'lib/index.js', 'lib/state-store.js', 'lib/client.js', 'cordis.patch.yml', 'README.md', 'README.en.md', 'LICENSE']
   const allowed = new Set(required)
   const paths = entry.files.map((file) => file.path)
   for (const path of required) assert(paths.includes(path), `包内包含必需文件 ${path}`)

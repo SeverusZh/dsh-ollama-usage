@@ -23,35 +23,40 @@ jobs:
           node-version: 26.13.1
           registry-url: https://registry.npmjs.org
           cache: npm
+      - name: Resolve channel
+        id: channel
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: node scripts/release-channel.mjs resolve
       - name: Install dependencies
         run: npm ci
       - name: Test
         run: npm test
-      - name: Verify tag matches package version
-        run: |
-          node -e "const v=require('./package.json').version; const tag=process.env.GITHUB_REF_NAME.replace(/^v/,''); if(v!==tag){console.error('tag '+tag+' does not match package version '+v);process.exit(1)}"
-      - name: Reject prerelease on formal release workflow
-        run: |
-          node -e "const v=require('./package.json').version; if(/-/.test(v)){console.error('prerelease '+v+' must be published with npm publish --tag beta, not the formal v* release workflow');process.exit(1)}"
       - name: Pack
-        run: npm pack
+        id: pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          TGZ=$(npm pack --pack-destination "$RUNNER_TEMP/package" --silent | tail -n 1)
+          case "$TGZ" in
+            dsh-ollama-usage-*.tgz) ;;
+            *) echo "unexpected npm pack output: $TGZ" >&2; exit 1 ;;
+          esac
+          test -f "$RUNNER_TEMP/package/$TGZ"
+          echo "tgz=$RUNNER_TEMP/package/$TGZ" >> "$GITHUB_OUTPUT"
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-            echo "$NAME@$VERSION already published; skipping"
-          else
-            npm publish ./*.tgz --access public
-          fi
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          PRERELEASE: ${{ steps.channel.outputs.prerelease }}
+          NAME: ${{ steps.channel.outputs.name }}
+          VERSION: ${{ steps.channel.outputs.version }}
+          TGZ: ${{ steps.pack.outputs.tgz }}
+        run: node scripts/release-channel.mjs publish --tgz "$TGZ"
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "release $GITHUB_REF_NAME already exists; skipping"
-          else
-            gh release create "$GITHUB_REF_NAME" ./*.tgz --generate-notes --title "$GITHUB_REF_NAME"
-          fi
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          PRERELEASE: ${{ steps.channel.outputs.prerelease }}
+          TAG: ${{ github.ref_name }}
+          TGZ: ${{ steps.pack.outputs.tgz }}
+        run: node scripts/release-channel.mjs release --tgz "$TGZ"

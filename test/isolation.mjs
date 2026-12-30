@@ -64,7 +64,11 @@ try {
     'rpc-envelope-alpha4.mjs',
     'client-contract.mjs',
     'cordis-lifecycle.mjs',
+    'refresh-lifecycle.mjs',
+    'state-consistency.mjs',
     'package-contents.mjs',
+    'package-compat.mjs',
+    'release-channel.mjs',
   ]
   for (const script of scripts) {
     const result = spawnSync(process.execPath, [join(repoRoot, 'test', script)], {

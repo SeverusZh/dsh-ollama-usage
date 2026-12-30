@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.1.18-beta.1 - 2026-12-30
+
+### 兼容性
+- 适配 DSH 0.4.0-rc.2 `std:timer` 服务键并兼容旧 `timer`；保留 `engines.dsh >=0.1.7-rc.1` 与覆盖预发布宿主的 peer 范围，CI 矩阵含 rc.2/alpha.1/rc.4。
+- 重建跨进程状态模型：`op-seq.json` 持久预留序号 + `usage.json` 双水印 `lastExplicitSeq/lastRefreshSeq`、`credRev` 与原子写提交；PID+claim `wx` 锁仅在持有进程退出后接管，RPC 异常/锁超时返回 `busy` 等带 `details` 的 HTTP 200 信封；dispose 后排队任务丢弃，路由与实例存活解耦。
+- 客户端静默应用 `stale.latest` 不闪红、`forget` 期间防双击、登录视图不被旧缓存翻回。
+
+### 发布与打包
+- 移除 `prepack`/`postpack` 与 stamp 脚本，提交 `lib/client.js` 唯一版本 marker，提供手动 `npm run sync-version`，打包零源文件污染。
+- `scripts/release-channel.mjs` 提供 resolve/publish/release CLI 与严格版本源/404/既有 Release 判据，`release.yml` 仅调用 CLI。
+
+### 验证
+- 全量单测覆盖状态并发与发布矩阵，精确 rc.2 与 rc.4 宿主隔离冒烟通过。
+
 ## 0.1.17 - 2026-11-29
 
 ### 兼容性
