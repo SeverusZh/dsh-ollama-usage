@@ -1,8 +1,9 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createTestSandbox } from './sandbox.mjs'
 
 const assert = (cond, msg) => {
@@ -118,8 +119,10 @@ try {
   assert(/^- id: ollama-usage$/m.test(configWithPlugin) && /^\s+name: dsh-ollama-usage$/m.test(configWithPlugin), 'profile 组合包含 ollama-usage Loader 行')
 
   port = await findFreePort(process.env.DSH_SMOKE_PORT)
+  const fetchStub = join(sandbox.root, 'fetch-stub.mjs')
+  writeFileSync(fetchStub, `const original = globalThis.fetch\nglobalThis.fetch = async (input, init) => {\n  const url = typeof input === 'string' ? input : input && input.url ? input.url : String(input)\n  if (url === 'https://ollama.com/api/balance') return new Response('{"error":"invalid"}', { status: 401 })\n  return original(input, init)\n}\n`)
   server = spawn(process.execPath, [dshBin, '--profile', 'compat', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
-    env,
+    env: { ...env, NODE_OPTIONS: '--import ' + pathToFileURL(fetchStub).href, DSH_OLLAMA_USAGE_LOCK_WAIT_MS: '150' },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
   })
@@ -141,8 +144,7 @@ try {
     }
     await sleep(200)
   }
-  assert(launchUrl !== undefined, '宿主进程加载插件并注册 /ollama-usage 路由')
-  assert(serverErrors === '' || !/ollama-usage/.test(serverErrors), '宿主启动无插件错误日志')
+  assert(launchUrl !== undefined, '宿主进程加载插件并注册 /ollama-usage 路由'); assert(serverErrors === '' || !/ollama-usage/.test(serverErrors), '宿主启动无插件错误日志')
   const timerPattern = /\[ollama-usage\] 自动刷新定时器已启动: (std:timer|timer)/
   const timerDeadline = Date.now() + 10000
   while (Date.now() < timerDeadline && !timerPattern.test(serverOutput)) await sleep(100)
@@ -185,6 +187,27 @@ try {
   const checkBody = await check.json()
   assert(check.status === 200 && checkBody.result?.ok === false && checkBody.result.error?.code === 'no-token', '认证后 check 无凭证返回 no-token 且不访问外网')
 
+  const usageDir = join(sandbox.dshHome, 'storages', 'ollama-usage'); const usageFile = join(usageDir, 'usage.json')
+  mkdirSync(usageDir, { recursive: true, mode: 0o700 })
+  const hostUsage = JSON.stringify({ token: 'host-stored-key', updatedAt: '2026-08-20T10:00:00.000Z', usage: { sessionPercent: 12.5, weeklyPercent: 34.5, models: [] }, history: [{ at: '2026-08-20T09:00:00.000Z', sessionPercent: 12.5, weeklyPercent: 34.5 }] })
+  writeFileSync(usageFile, hostUsage, { mode: 0o600 })
+  const hostSnap = await post('snapshot', { type: 'client-request', rpcId: 'h-snap2', method: 'snapshot', payload: {} }, { cookie }); const hostSnapBody = await hostSnap.json()
+  assert(hostSnap.status === 200 && hostSnapBody.result?.ok === true && hostSnapBody.result.value?.tokenPersisted === true && hostSnapBody.result.value?.usage?.sessionPercent === 12.5, '宿主路由 snapshot 读取已存 Key 与用量')
+  const invalidCheck = await post('check', { type: 'client-request', rpcId: 'h-invalid', method: 'check', payload: { token: 'host-invalid-key' } }, { cookie }); const invalidBody = await invalidCheck.json()
+  assert(invalidCheck.status === 200 && invalidBody.result?.ok === false && invalidBody.result.error?.code === 'unauthorized' && typeof invalidBody.result.error.details === 'object', '宿主路由无效候选 401 返回 unauthorized/details'); assert(readFileSync(usageFile, 'utf8') === hostUsage, '宿主路由无效候选 401 保留已存 Key 且 JSON 逐字节不变')
+  const forgetRes = await post('forget', { type: 'client-request', rpcId: 'h-forget', method: 'forget', payload: {} }, { cookie }); const forgetBody = await forgetRes.json()
+  const authAfterForget = await (await post('auth-state', { type: 'client-request', rpcId: 'h-auth2', method: 'auth-state', payload: {} }, { cookie })).json()
+  const snapAfterForget = await (await post('snapshot', { type: 'client-request', rpcId: 'h-snap3', method: 'snapshot', payload: {} }, { cookie })).json()
+  assert(forgetRes.status === 200 && forgetBody.result?.ok === true && authAfterForget.result?.value?.localTokenPresent === false, '宿主路由 forget 后 auth-state 反映已登出'); assert(snapAfterForget.result?.ok === true && snapAfterForget.result.value?.tokenPersisted === false && snapAfterForget.result.value?.usage?.sessionPercent === 12.5 && snapAfterForget.result.value?.history?.length === 1, '宿主路由 forget 后 snapshot 保留 usage/history 且 tokenPersisted=false')
+  const lockPath = join(usageDir, 'usage.json.lock'); writeFileSync(lockPath, `${process.pid}\n`, { mode: 0o600 })
+  const busyRes = await post('forget', { type: 'client-request', rpcId: 'h-busy', method: 'forget', payload: {} }, { cookie }); const busyRaw = await busyRes.text()
+  let busyBody = null
+  try { busyBody = JSON.parse(busyRaw) } catch {}
+  assert(busyRes.status === 200 && busyBody?.result?.ok === false && busyBody.result.error?.code === 'busy' && busyBody.result.error.details?.retryable === true, '宿主路由持锁超时返回 HTTP 200 JSON busy 而非 400 空响应')
+  rmSync(lockPath, { force: true })
+  const retryForget = await post('forget', { type: 'client-request', rpcId: 'h-forget2', method: 'forget', payload: {} }, { cookie }); const retryBody = await retryForget.json()
+  assert(retryForget.status === 200 && retryBody.result?.ok === true, '宿主路由释放锁后 forget 重试成功')
+
   const index = await fetch(base + '/', { headers: { cookie } })
   const indexHtml = await index.text()
   assert(index.status === 200 && indexHtml.includes('"id":"dsh-ollama-usage"') && indexHtml.includes('dsh-ollama-usage/client.js'), '页面启动清单包含插件客户端行')
@@ -201,9 +224,7 @@ try {
   runDsh(['plugin', '--profile', 'compat', 'remove', 'dsh-ollama-usage', ...pnpmConfig], 120000)
   const profileDir = join(sandbox.dshHome, 'profiles', 'compat')
   const profilePkg = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
-  assert(!profilePkg.dependencies?.['dsh-ollama-usage'], '卸载后 profile 依赖已移除')
-  assert(!(profilePkg.dsh?.profile?.bundles ?? []).includes('dsh-ollama-usage'), '卸载后 profile bundle 列表已移除')
-  assert(!existsSync(join(profileDir, 'node_modules', 'dsh-ollama-usage')), '卸载后 profile 包文件已清理')
+  assert(!profilePkg.dependencies?.['dsh-ollama-usage'], '卸载后 profile 依赖已移除'); assert(!(profilePkg.dsh?.profile?.bundles ?? []).includes('dsh-ollama-usage'), '卸载后 profile bundle 列表已移除'); assert(!existsSync(join(profileDir, 'node_modules', 'dsh-ollama-usage')), '卸载后 profile 包文件已清理')
   const configAfterRemove = runDsh(['--profile', 'compat', '--dump-config'])
   assert(!configAfterRemove.includes('dsh-ollama-usage'), '卸载后组合配置不再包含插件行')
 } catch (error) {

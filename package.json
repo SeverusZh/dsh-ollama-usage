@@ -97,9 +97,8 @@
   ],
   "license": "MIT",
   "scripts": {
-    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/refresh-lifecycle.mjs && node test/package-contents.mjs && node test/package-compat.mjs && node test/release-channel.mjs && node test/isolation.mjs",
-    "prepack": "node scripts/stamp-client-version.mjs",
-    "postpack": "node scripts/stamp-client-version.mjs --restore"
+    "test": "node test/bridge-smoke.mjs && node test/balance-parse.mjs && node test/rpc-envelope-alpha4.mjs && node test/client-contract.mjs && node test/cordis-lifecycle.mjs && node test/refresh-lifecycle.mjs && node test/state-consistency.mjs && node test/package-contents.mjs && node test/package-compat.mjs && node test/release-channel.mjs && node test/isolation.mjs",
+    "sync-version": "node scripts/sync-client-version.mjs"
   },
   "engines": {
     "node": ">=20",

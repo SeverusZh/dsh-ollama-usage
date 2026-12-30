@@ -54,6 +54,13 @@ function textOf(node) {
   return ''
 }
 
+function findNode(node, predicate) {
+  if (node === null || typeof node !== 'object') return null
+  if (Array.isArray(node)) { for (const item of node) { const hit = findNode(item, predicate); if (hit) return hit } return null }
+  if (predicate(node)) return node
+  return node.children ? findNode(node.children, predicate) : null
+}
+
 function makeSlots() {
   const injected = []
   const registered = []
@@ -147,8 +154,7 @@ try {
     clearTimeout,
   }
   vm.runInNewContext(clientSource, vmSandbox, { filename: 'lib/client.js' })
-  assert(registration !== null && registration.id === 'dsh-ollama-usage', 'client bundle 通过 __ModuleLoader__.load 注册')
-  assert(typeof registration.factory === 'function', 'client factory 可用')
+  assert(registration !== null && registration.id === 'dsh-ollama-usage', 'client bundle 通过 __ModuleLoader__.load 注册'); assert(typeof registration.factory === 'function', 'client factory 可用')
 
   const mod = registration.factory((specifier) => {
     if (specifier === 'react') return React
@@ -165,9 +171,7 @@ try {
 
   assert(slots.injected.join(',') === 'tool.view.cordis,plugins.bundle.config,sidebar.footer.action', 'slots.inject 覆盖三个槽位')
   const registered = Object.fromEntries(slots.registered.map((entry) => [entry.options.name, entry]))
-  assert(registered['tool.view.cordis'].options.key === 'self', 'tool.view.cordis 以 key=self 注册')
-  assert(registered['plugins.bundle.config'].options.key === 'dsh-ollama-usage', 'plugins.bundle.config 以包名为 key')
-  assert(registered['sidebar.footer.action'].options.id === 'olusa-bars' && registered['sidebar.footer.action'].options.order === -10, 'sidebar.footer.action 注册 id/order')
+  assert(registered['tool.view.cordis'].options.key === 'self', 'tool.view.cordis 以 key=self 注册'); assert(registered['plugins.bundle.config'].options.key === 'dsh-ollama-usage', 'plugins.bundle.config 以包名为 key'); assert(registered['sidebar.footer.action'].options.id === 'olusa-bars' && registered['sidebar.footer.action'].options.order === -10, 'sidebar.footer.action 注册 id/order')
 
   const summary = render(registered['plugins.bundle.config'].component, { view: 'summary' })
   assert(summary.tree === null, 'plugins.bundle.config summary 视图不渲染面板')
@@ -176,17 +180,13 @@ try {
   assert(typeof panelElement.type === 'function', '插件详情页包装组件渲染 OllamaUsagePanel')
   const panelStore = { states: [], effects: [] }
   const panel = render(panelElement.type, panelElement.props, panelStore)
-  assert(textOf(panel.tree).includes('⚡ Ollama 用量') && /dsh-ollama-usage · v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.(?:0|[1-9]\d*))?/.test(textOf(panel.tree)), '详情页面板渲染标题与合法版本号')
-  assert(panel.effects.length === 1, '详情页面板注册首次 snapshot effect')
+  assert(textOf(panel.tree).includes('⚡ Ollama 用量') && /dsh-ollama-usage · v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.(?:0|[1-9]\d*))?/.test(textOf(panel.tree)), '详情页面板渲染标题与合法版本号'); assert(panel.effects.length === 1, '详情页面板注册首次 snapshot effect')
   const cleanupPanel = panel.effects[0]()
   await flush()
-  assert(connection.calls.length === 1 && connection.calls[0].channel === '/ollama-usage' && connection.calls[0].endpoint === 'snapshot', '详情面板 effect 真实执行 connection.rpc.call snapshot')
-  assert(JSON.stringify(connection.calls[0].payload) === '{}', '详情面板 snapshot payload 为对象')
-  assert(intervals.length === 1 && intervals[0].ms === 60000, '详情面板定时刷新 60s')
+  assert(connection.calls.length === 1 && connection.calls[0].channel === '/ollama-usage' && connection.calls[0].endpoint === 'snapshot', '详情面板 effect 真实执行 connection.rpc.call snapshot'); assert(JSON.stringify(connection.calls[0].payload) === '{}', '详情面板 snapshot payload 为对象'); assert(intervals.length === 1 && intervals[0].ms === 60000, '详情面板定时刷新 60s')
   const panelLoaded = render(panelElement.type, panelElement.props, panelStore)
   const panelLoadedText = textOf(panelLoaded.tree)
-  assert(panelLoadedText.includes('会话用量（每 5 小时）') && panelLoadedText.includes('已用 42.5%'), '详情面板 effect 结果渲染用量进度')
-  assert(panelLoadedText.includes('✓ 已持久化到本地'), '详情面板渲染持久化状态')
+  assert(panelLoadedText.includes('会话用量（每 5 小时）') && panelLoadedText.includes('已用 42.5%'), '详情面板 effect 结果渲染用量进度'); assert(panelLoadedText.includes('✓ 已持久化到本地'), '详情面板渲染持久化状态')
   cleanupPanel()
   assert(intervals[0].cleared === 1, '详情面板卸载时清理定时器')
 
@@ -232,13 +232,10 @@ try {
   const barsRegistered = Object.fromEntries(barsSlots.registered.map((entry) => [entry.options.name, entry]))
   const liveBarsElement = barsRegistered['sidebar.footer.action'].component({ wide: true })
   const barsInitial = render(liveBarsElement.type, liveBarsElement.props, barsStore)
-  assert(textOf(barsInitial.tree).includes('Ollama 未登录'), '无快照时侧栏显示未登录占位')
-  assert(barsInitial.effects.length === 1, '侧栏组件注册 snapshot effect')
+  assert(textOf(barsInitial.tree).includes('Ollama 未登录'), '无快照时侧栏显示未登录占位'); assert(barsInitial.effects.length === 1, '侧栏组件注册 snapshot effect')
   const cleanupBars = barsInitial.effects[0]()
   await flush()
-  assert(barsConnection.calls.length === 1 && barsConnection.calls[0].channel === '/ollama-usage' && barsConnection.calls[0].endpoint === 'snapshot', '侧栏经 connection.rpc.call 请求 snapshot')
-  assert(JSON.stringify(barsConnection.calls[0].payload) === '{}', '侧栏 snapshot payload 为对象')
-  assert(barsIntervals.length === 1 && barsIntervals[0].ms === 60000, '侧栏定时刷新 60s')
+  assert(barsConnection.calls.length === 1 && barsConnection.calls[0].channel === '/ollama-usage' && barsConnection.calls[0].endpoint === 'snapshot', '侧栏经 connection.rpc.call 请求 snapshot'); assert(JSON.stringify(barsConnection.calls[0].payload) === '{}', '侧栏 snapshot payload 为对象'); assert(barsIntervals.length === 1 && barsIntervals[0].ms === 60000, '侧栏定时刷新 60s')
   const barsLoaded = render(liveBarsElement.type, liveBarsElement.props, barsStore)
   const barsText = textOf(barsLoaded.tree)
   assert(barsText.includes('会话 5h') && barsText.includes('42.5%') && barsText.includes('72%'), '侧栏渲染会话/周用量进度')
@@ -385,17 +382,14 @@ try {
     visiblePanel.tree.props.ref(fakeElement)
     const cleanupVisible = visiblePanel.effects[0]()
     await flush()
-    assert(visibleIntervals.length === 1 && visibleConnection.calls.length === 1, '可见面板创建 60s 轮询并刷新快照')
-    assert(observers.length === 1 && observers[0].observed === fakeElement, '面板订阅可见性观察')
+    assert(visibleIntervals.length === 1 && visibleConnection.calls.length === 1, '可见面板创建 60s 轮询并刷新快照'); assert(observers.length === 1 && observers[0].observed === fakeElement, '面板订阅可见性观察')
     fakeElement.visible = false
     observers[0].callback([{ isIntersecting: false }])
-    assert(visibleIntervals[0].cleared === 1, '面板隐藏后暂停并清理自身轮询')
-    assert(visibleConnection.calls.length === 1, '隐藏期间不发起快照请求')
+    assert(visibleIntervals[0].cleared === 1, '面板隐藏后暂停并清理自身轮询'); assert(visibleConnection.calls.length === 1, '隐藏期间不发起快照请求')
     fakeElement.visible = true
     observers[0].callback([{ isIntersecting: true }])
     await flush()
-    assert(visibleIntervals.length === 2 && visibleIntervals[1].ms === 60000, '面板重新显示后恢复 60s 轮询')
-    assert(visibleConnection.calls.length === 2, '面板重新显示后立即刷新快照')
+    assert(visibleIntervals.length === 2 && visibleIntervals[1].ms === 60000, '面板重新显示后恢复 60s 轮询'); assert(visibleConnection.calls.length === 2, '面板重新显示后立即刷新快照')
     cleanupVisible()
     assert(visibleIntervals[1].cleared === 1 && observers[0].disconnected, '面板卸载清理定时器并断开可见性观察')
   } finally {
@@ -403,9 +397,55 @@ try {
     else vmSandbox.IntersectionObserver = originalIntersectionObserver
   }
 
+  {
+    const staleSlots = makeSlots(); let response = snapshotOk
+    const staleConnection = makeConnection(() => response())
+    mod.apply(makeCtx({ slots: staleSlots, connection: staleConnection, intervals: [] }))
+    const staleWrapper = Object.fromEntries(staleSlots.registered.map((entry) => [entry.options.name, entry]))['plugins.bundle.config'].component
+    const staleElement = render(staleWrapper, { view: 'page' }).tree
+    const staleStore = { states: [], effects: [] }
+    const stalePanel = render(staleElement.type, staleElement.props, staleStore); const cleanupStale = stalePanel.effects[0]()
+    await flush()
+    let staleLoaded = render(staleElement.type, staleElement.props, staleStore)
+    const clickButton = (tree, label) => findNode(tree, (node) => node.type === 'button' && textOf(node).includes(label)).props.onClick()
+    assert(textOf(staleLoaded.tree).includes('已用 42.5%'), 'stale 前置加载快照')
+    response = () => Promise.resolve({ ok: false, error: { code: 'stale', message: '过期', details: { stale: true, retryable: false, latest: { tokenPersisted: true, persisted: true, updatedAt: snapshotValue.updatedAt, history: [], usage: { ...snapshotValue.usage, sessionPercent: 61 } } } } })
+    clickButton(staleLoaded.tree, '刷新'); await flush()
+    staleLoaded = render(staleElement.type, staleElement.props, staleStore)
+    assert(textOf(staleLoaded.tree).includes('已用 61%') && !textOf(staleLoaded.tree).includes('过期'), '#18 stale 静默应用 latest 且不闪红')
+    response = () => Promise.resolve({ ok: false, error: { code: 'stale', message: 'stale-no-latest', details: { stale: true, retryable: false, latest: null } } })
+    clickButton(staleLoaded.tree, '刷新'); await flush()
+    staleLoaded = render(staleElement.type, staleElement.props, staleStore)
+    assert(textOf(staleLoaded.tree).includes('已用 61%') && !textOf(staleLoaded.tree).includes('stale-no-latest'), '#18 stale 无 latest 保持当前视图不闪红')
+    let resolveForget
+    response = () => new Promise((resolve) => { resolveForget = resolve })
+    clickButton(staleLoaded.tree, '清除已存 Key'); await flush()
+    const busyForget = findNode(render(staleElement.type, staleElement.props, staleStore).tree, (node) => node.type === 'button' && textOf(node).includes('清除已存 Key'))
+    assert(busyForget.props.disabled === true && staleConnection.calls.filter((call) => call.endpoint === 'forget').length === 1, '#18 doForget 执行期间 busy 禁用按钮防双击')
+    resolveForget({ ok: true, value: null }); await flush()
+    const loggedOut = render(staleElement.type, staleElement.props, staleStore)
+    assert(textOf(loggedOut.tree).includes('尚未登录 Ollama 账号') && findNode(loggedOut.tree, (node) => node.type === 'button' && textOf(node).includes('刷新')).props.disabled === false, '#18 doForget 完成后恢复 busy 并回到登录视图')
+    cleanupStale()
+  }
+  {
+    const keepSlots = makeSlots(); let mode = 'empty'
+    const keepConnection = makeConnection(() => Promise.resolve(mode === 'empty' ? { ok: false, error: { code: 'no-data', message: '无数据', details: {} } } : { ok: true, value: { ...snapshotValue, tokenPersisted: false } }))
+    const keepIntervals = []
+    mod.apply(makeCtx({ slots: keepSlots, connection: keepConnection, intervals: keepIntervals }))
+    const keepWrapper = Object.fromEntries(keepSlots.registered.map((entry) => [entry.options.name, entry]))['plugins.bundle.config'].component
+    const keepElement = render(keepWrapper, { view: 'page' }).tree
+    const keepStore = { states: [], effects: [] }
+    const keepPanel = render(keepElement.type, keepElement.props, keepStore); const cleanupKeep = keepPanel.effects[0]()
+    await flush()
+    assert(textOf(render(keepElement.type, keepElement.props, keepStore).tree).includes('尚未登录 Ollama 账号'), '#18 snapshot 空数据进入 login')
+    mode = 'usage'; keepIntervals[0].callback(); await flush()
+    const kept = render(keepElement.type, keepElement.props, keepStore)
+    assert(textOf(kept.tree).includes('尚未登录 Ollama 账号') && !textOf(kept.tree).includes('已用 42.5%'), '#18 tokenPersisted=false 时 snapshot 轮询保持 login 视图')
+    cleanupKeep()
+  }
+
   await flush()
-  assert(unhandled.length === 0, '异常 RPC 路径没有未处理的 Promise 拒绝')
-  assert(fetchGuard.calls.length === 0 && fetchGuard.unexpected.length === 0, '客户端契约测试无网络请求')
+  assert(unhandled.length === 0, '异常 RPC 路径没有未处理的 Promise 拒绝'); assert(fetchGuard.calls.length === 0 && fetchGuard.unexpected.length === 0, '客户端契约测试无网络请求')
   console.log('\nALL CLIENT CONTRACT TESTS PASSED')
 } finally {
   process.off('unhandledRejection', onUnhandled)

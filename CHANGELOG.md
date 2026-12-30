@@ -8,40 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.1.18-beta.1 - 2026-12-30
 
 ### 兼容性
+- 适配 DSH 0.4.0-rc.2 `std:timer` 服务键并兼容旧 `timer`；保留 `engines.dsh >=0.1.7-rc.1` 与覆盖预发布宿主的 peer 范围，CI 矩阵含 rc.2/alpha.1/rc.4。
+- 重建跨进程状态模型：`op-seq.json` 持久预留序号 + `usage.json` 双水印 `lastExplicitSeq/lastRefreshSeq`、`credRev` 与原子写提交；PID+claim `wx` 锁仅在持有进程退出后接管，RPC 异常/锁超时返回 `busy` 等带 `details` 的 HTTP 200 信封；dispose 后排队任务丢弃，路由与实例存活解耦。
+- 客户端静默应用 `stale.latest` 不闪红、`forget` 期间防双击、登录视图不被旧缓存翻回。
 
-- **DSH 0.4.0-rc.2**：`@deepseek-ai/cordis-plugin-timer@1.4.0` 将服务键迁至 `std:timer`。
-  宿主与客户端插件改为经 Cordis 子 fiber 同时等待 `std:timer` 与旧宿主 `timer` 服务键，
-  插件主 fiber 不再因 `inject: ['timer', ...]` 缺失停在 pending；插件卸载或组件卸载时
-  定时器全部释放。
-- 保留原宽下界 `engines.dsh` / `dshhub.compatibility.dsh` `>=0.1.7-rc.1`，
-  `@deepseek-ai/dsh-home-paths` peer 改为覆盖已声明预发布宿主的 OR 范围
-  `>=0.1.7-rc.1 || >=0.2.0-rc.1 || >=0.2.1-rc.1 || >=0.2.3-alpha.3 || >=0.3.0-rc.4 || >=0.4.0-alpha.1`，
-  使 npm 默认规则可解析 `0.4.0-rc.2` 与旧宿主；`engines.dsh` 仍按 `includePrerelease`
-  通过 `0.4.0-rc.2`。CI 宿主矩阵加入 `0.4.0-rc.2` 并保留 `0.4.0-alpha.1`、`0.3.0-rc.4`。
-- 刷新与凭证生命周期隔离：每实例/凭证版本持有 epoch 与可取消 AbortController；
-  插件卸载、`forget` 或更换/清除 Key 时立即 abort 在途 fetch，迟到 200/401/403
-  均被丢弃，不改写凭证、快照、历史或 `auth` 状态。
-- 共享 `usage.json` 改为跨进程锁 + 原子 rename 事务，持久 `credRev` 比较并交换与
-  `lastAppliedSeq` 序号拒绝乱序/跨进程旧响应；候选 Key 使用独立请求控制器，
-  401/403 仅在匹配当前已存凭证时清除，避免误删已存 Key。
-- 重叠实例路由交接、统一 20s 超时合并取消；`npm pack` 自动将客户端版本号同步为
-  `package.json` 版本，README 测试清单补列 `refresh-lifecycle`。
-- 客户端定时器桥接支持 TimerService 热重启后为仍挂载的侧栏/面板恢复 60s 轮询，
-  `interval` 创建抛错不逃逸挂载 effect，清理回调幂等只清自身 timer；窄屏返回插件
-  列表隐藏详情面板时暂停面板轮询，重新显示后恢复。
-- `scripts/release-channel.mjs` 使用严格 SemVer 正则拒绝前导零版本；兼容性与通道
-  测试使用合成版本 fixture，不再锁定当前仓库版本，正式版与后续 beta 均可通过发布前测试。
-
-### 发布
-
-- 既有 `release.yml` 按版本分流：正式 `X.Y.Z` 发布 npm 默认 `latest` 与非 prerelease
-  GitHub Release；`X.Y.Z-beta.N` 发布 `--tag beta` 与 `--prerelease`；其他预发布格式拒绝。
-  保留 tag/package.json 版本一致性校验与 npm/GitHub Release 幂等跳过。
+### 发布与打包
+- 移除 `prepack`/`postpack` 与 stamp 脚本，提交 `lib/client.js` 唯一版本 marker，提供手动 `npm run sync-version`，打包零源文件污染。
+- `scripts/release-channel.mjs` 提供 resolve/publish/release CLI 与严格版本源/404/既有 Release 判据，`release.yml` 仅调用 CLI。
 
 ### 验证
-
-- 通过全量单测与真实宿主（`0.4.0-rc.2` / `0.4.0-alpha.1` / `0.3.0-rc.4`）隔离冒烟；
-  在无头浏览器中验证用量面板渲染、60s 客户端定时刷新创建与面板卸载清理。
+- 全量单测覆盖状态并发与发布矩阵，精确 rc.2 与 rc.4 宿主隔离冒烟通过。
 
 ## 0.1.17 - 2026-11-29
 

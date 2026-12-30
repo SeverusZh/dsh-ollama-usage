@@ -134,7 +134,7 @@ v0.1.18-beta.1 is a prerelease beta for DSH 0.4.0-rc.2 (per repo policy it ships
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → refresh-lifecycle → package-contents → package-compat → release-channel → isolation
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → refresh-lifecycle → state-consistency → package-contents → package-compat → release-channel → isolation
 ```
 
 Every test script (including running `node test/<script>.mjs` directly) creates and validates its own exclusive `HOME` / `DSH_HOME` / XDG / temp directories before loading code under test, cleans only its own directory on normal or abnormal exit, and uses a local fetch stub that rejects and records unexpected requests.
@@ -149,10 +149,10 @@ Every test script (including running `node test/<script>.mjs` directly) creates 
 - `test/rpc-envelope-alpha4.mjs`: every endpoint passes alpha.4's Connection RPC envelope validator.
 - `test/client-contract.mjs`: client bundle registration, the three slots, `connection.rpc.call`,
   detail-panel effect execution, abnormal RPC fallback, missing-connection fallback and unmount timer cleanup.
-- `test/cordis-lifecycle.mjs`: route/timer lifecycle, unload and reload cleanup, periodic refresh callback and legacy `timer` service-key compatibility on real Cordis + Timer services.
+- `test/cordis-lifecycle.mjs`: route/timer lifecycle, unload and reload cleanup, overlapping-instance route handover in both dispose orders, periodic refresh callback and legacy `timer` service-key compatibility on real Cordis + Timer services.
 - `test/package-contents.mjs`: `npm pack --dry-run` packed-file whitelist check.
-- `test/package-compat.mjs`: strict SemVer, lockfile version consistency, exact `includePrerelease` `engines.dsh` checks for 0.4.0-rc.2 and the original 0.1.7-rc.1 floor, plus peer default-resolution coverage for every declared compatible version.
-- `test/release-channel.mjs`: offline release.yml channel split (latest / beta / invalid rejection) and matrix checks.
+- `test/package-compat.mjs`: strict SemVer, lockfile/`engines.dsh`/peer compatibility checks, no `prepack`/`postpack` hooks, committed marker equals package/inside-tarball marker, and parallel `npm pack` zero source pollution.
+- `test/release-channel.mjs`: offline resolve/publish/release CLI matrix (leading zeros, strict version sources, single-404 rules, existing release checks, channel pairing, exit-code propagation) and workflow structure checks; `state-consistency` covers two-watermark concurrency, lock takeover, persist-failed and legacy migration.
 - `test/isolation.mjs`: runs each test script directly inside a fresh parent sandbox with synthetic
   caller `HOME` / `DSH_HOME` sentinels and verifies those sentinels stay untouched and the sandbox is
   removed on both normal and abnormal exits.

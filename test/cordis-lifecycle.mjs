@@ -54,13 +54,10 @@ try {
   const pluginFiber = ctx.plugin(plugin)
   await pluginFiber
 
-  assert(routes.length === 1 && routes[0].path === '/ollama-usage' && routes[0].auth === 'required', '真实 Cordis 中注册 /ollama-usage 路由并声明 required 认证')
-  assert(activeTimers.size === 1, '真实 Cordis 中宿主定时器已创建')
-  assert(intervalDelays.includes(600000), '宿主定时器按 10 分钟周期注册')
+  assert(routes.length === 1 && routes[0].path === '/ollama-usage' && routes[0].auth === 'required', '真实 Cordis 中注册 /ollama-usage 路由并声明 required 认证'); assert(activeTimers.size === 1, '真实 Cordis 中宿主定时器已创建'); assert(intervalDelays.includes(600000), '宿主定时器按 10 分钟周期注册')
 
   await pluginFiber.dispose()
-  assert(routes.length === 0, '插件卸载时路由 disposer 移除注册')
-  assert(activeTimers.size === 0, '插件卸载时宿主定时器已清理')
+  assert(routes.length === 0, '插件卸载时路由 disposer 移除注册'); assert(activeTimers.size === 0, '插件卸载时宿主定时器已清理')
 
   const reloaded = ctx.plugin(plugin)
   await reloaded
@@ -147,8 +144,7 @@ try {
   await refreshTimerFiber.dispose()
   await refreshWebFiber.dispose()
   await refreshCtx.fiber.dispose()
-  assert(activeTimers.size === 0, '刷新测试服务层卸载后无残留定时器')
-  assert(fetchGuard.calls.length === 2 && fetchGuard.unexpected.length === 0, 'Cordis 生命周期测试仅使用排队 fetch 替身')
+  assert(activeTimers.size === 0, '刷新测试服务层卸载后无残留定时器'); assert(fetchGuard.calls.length === 2 && fetchGuard.unexpected.length === 0, 'Cordis 生命周期测试仅使用排队 fetch 替身')
   console.log('\nALL CORDIS LIFECYCLE TESTS PASSED')
 } finally {
   globalThis.setInterval = originalSetInterval

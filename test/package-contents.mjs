@@ -26,7 +26,7 @@ try {
   const entry = Object.values(packed)[0]
   assert(entry !== undefined && entry.name === manifest.name && entry.version === manifest.version, '打包元数据与 package.json 一致')
 
-  const required = ['package.json', 'lib/index.js', 'lib/client.js', 'cordis.patch.yml', 'README.md', 'README.en.md', 'LICENSE']
+  const required = ['package.json', 'lib/index.js', 'lib/state-store.js', 'lib/client.js', 'cordis.patch.yml', 'README.md', 'README.en.md', 'LICENSE']
   const allowed = new Set(required)
   const paths = entry.files.map((file) => file.path)
   for (const path of required) assert(paths.includes(path), `包内包含必需文件 ${path}`)

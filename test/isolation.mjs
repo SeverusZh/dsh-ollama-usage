@@ -65,6 +65,7 @@ try {
     'client-contract.mjs',
     'cordis-lifecycle.mjs',
     'refresh-lifecycle.mjs',
+    'state-consistency.mjs',
     'package-contents.mjs',
     'package-compat.mjs',
     'release-channel.mjs',

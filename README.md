@@ -137,7 +137,7 @@ v0.1.18-beta.1 是面向 DSH 0.4.0-rc.2 的预发布 beta（按仓库政策只�
 ### 测试 / Tests
 
 ```bash
-npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → refresh-lifecycle → package-contents → package-compat → release-channel → isolation
+npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-contract → cordis-lifecycle → refresh-lifecycle → state-consistency → package-contents → package-compat → release-channel → isolation
 ```
 
 每个测试脚本（含直接 `node test/<script>.mjs` 单跑）都会在加载被测代码前创建并校验本轮独占的 `HOME` / `DSH_HOME` / XDG / 临时目录，正常与异常退出只清理本轮目录；网络请求经本地 fetch 替身，未预期请求直接拒绝并记录。
@@ -150,10 +150,10 @@ npm test   # bridge-smoke → balance-parse → rpc-envelope-alpha4 → client-c
 - `test/rpc-envelope-alpha4.mjs`：逐端点通过 alpha.4 的 Connection RPC 信封校验器。
 - `test/client-contract.mjs`：客户端 bundle 注册、三个 slots、`connection.rpc.call` 数据通道、
   详情面板 effect 真实执行、异常 RPC 降级、缺失连接与卸载时定时器清理。
-- `test/cordis-lifecycle.mjs`：真实 Cordis + Timer 服务下的路由/定时器生命周期、卸载与重载清理、周期回调刷新与旧 `timer` 服务键兼容。
+- `test/cordis-lifecycle.mjs`：真实 Cordis + Timer 服务下的路由/定时器生命周期、卸载与重载清理、重叠实例路由交接与两种卸载顺序、周期回调刷新与旧 `timer` 服务键兼容。
 - `test/package-contents.mjs`：`npm pack --dry-run` 包内容白名单检查。
-- `test/package-compat.mjs`：严格 SemVer、锁文件版本一致性、`engines.dsh` 按 `includePrerelease` 精确判定 0.4.0-rc.2 与原下界 0.1.7-rc.1，及 peer 默认规则覆盖全部声明兼容版本。
-- `test/release-channel.mjs`：release.yml 离线通道分流（latest / beta / 非法版本拒绝）与矩阵检查。
+- `test/package-compat.mjs`：严格 SemVer、锁文件与 `engines.dsh`/peer 兼容范围、无 `prepack`/`postpack` 钩子、提交 marker 与包内标记一致及并行 `npm pack` 零源文件污染。
+- `test/release-channel.mjs`：resolve/publish/release CLI 离线矩阵（前导零、严格版本源、单一 404 判定、已有 Release 校验、通道配对与退出码传播）及 workflow 结构检查；`state-consistency` 覆盖双水印并发、锁回收、persist-failed 与旧格式迁移。
 - `test/isolation.mjs`：在全新父沙箱中放置合成哨兵并有针对性地直接运行各测试脚本，验证调用者
   `HOME` / `DSH_HOME` 未被改动、正常与异常退出都清理本轮目录。
 
